@@ -65,6 +65,22 @@ const getSessionCountDisplay = (project: Project, sessions: SessionWithProvider[
 };
 
 /** Rendered by SidebarProjectList for one project row, including its expand, rename, star and delete controls. */
+// Names the other server a hub project lives on; renders nothing for this server's own projects.
+function ProjectServerBadge({ project }: { project: Project }) {
+  if (!project.nodeName) {
+    return null;
+  }
+
+  return (
+    <span
+      className="ml-1.5 flex-shrink-0 rounded-full border border-border/60 bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+      title={project.nodeName}
+    >
+      {project.nodeName}
+    </span>
+  );
+}
+
 function SidebarProjectItem({
   project,
   selectedProject,
@@ -230,7 +246,10 @@ function SidebarProjectItem({
                   ) : (
                     <>
                       <div className="flex min-w-0 flex-1 items-center justify-between">
-                        <h3 className="truncate text-sm font-normal text-foreground">{project.displayName}</h3>
+                        <div className="flex min-w-0 items-center">
+                          <h3 className="truncate text-sm font-normal text-foreground">{project.displayName}</h3>
+                          <ProjectServerBadge project={project} />
+                        </div>
                         {tasksEnabled && (
                           <TaskIndicator
                             status={taskStatus}
@@ -370,8 +389,11 @@ function SidebarProjectItem({
                 </div>
               ) : (
                 <div>
-                  <div className="truncate text-sm font-normal text-foreground" title={project.displayName}>
-                    {project.displayName}
+                  <div className="flex min-w-0 items-center">
+                    <div className="truncate text-sm font-normal text-foreground" title={project.displayName}>
+                      {project.displayName}
+                    </div>
+                    <ProjectServerBadge project={project} />
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {sessionCountDisplay}

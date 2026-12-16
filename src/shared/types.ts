@@ -148,6 +148,10 @@ export type Project = {
   sessions?: ProjectSession[];
   sessionMeta?: ProjectSessionMeta;
   taskmaster?: ProjectTaskmasterInfo;
+  /** Set when the project lives on another server of a multi-server hub; absent for this server's own projects. */
+  nodeId?: string;
+  /** Label of that other server, shown next to the project in the sidebar. */
+  nodeName?: string;
   [key: string]: unknown;
 };
 

@@ -9,6 +9,7 @@ import { AppError, asyncHandler, createApiSuccessResponse } from '@/shared/utils
 import { getArchivedProjectsWithSessions, getProjectSessionsPage, getProjectsWithSessions } from '@/modules/projects/services/projects-with-sessions-fetch.service.js';
 import { deleteOrArchiveProject, restoreArchivedProject } from '@/modules/projects/services/project-delete.service.js';
 import { applyLegacyStarredProjectIds, toggleProjectStar } from '@/modules/projects/services/project-star.service.js';
+import { appendRemoteProjects } from '@/modules/nodes/index.js';
 
 /**
  * How long a posted clone request waits for its progress stream to be opened.
@@ -71,7 +72,7 @@ router.get(
       sessionsLimit,
       sessionsOffset,
     });
-    res.json(projects);
+    res.json(await appendRemoteProjects(projects, req));
   }),
 );
 

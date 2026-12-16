@@ -22,6 +22,12 @@ import { getConnectableHost } from '../shared/networkHosts.js';
 
 import { createGitModule } from './modules/git/index.js';
 import {
+    configuredNodes,
+    createNodeProxyMiddleware,
+    NODE_PROXY_HEADERS_TIMEOUT_MS,
+    nodeOwnership,
+} from './modules/nodes/index.js';
+import {
     authenticateToken,
     authenticateWebSocket,
     authRoutes,
@@ -165,6 +171,15 @@ app.use('/api', validateApiKey);
 
 // Authentication routes (public)
 app.use('/api/auth', parsePublicBody, authRoutes);
+
+// Multi-server hub: requests naming another server's project or session are
+// forwarded there; everything else falls through to the routes below.
+app.use('/api', createNodeProxyMiddleware({
+    nodes: configuredNodes,
+    ownership: nodeOwnership,
+    authenticate: authenticateToken,
+    headersTimeoutMs: NODE_PROXY_HEADERS_TIMEOUT_MS,
+}));
 
 // File Tree API Routes (protected)
 app.use('/api/file-tree', authenticateToken, parseAuthenticatedBody, fileTreeRoutes);
