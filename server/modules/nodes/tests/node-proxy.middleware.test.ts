@@ -246,3 +246,50 @@ test('sessions listed by a remote project page are learned, so opening one is ro
     await nodeB.close();
   }
 });
+
+test('an X-CloudCLI-Node header routes a request that names no id, and is not passed on', async () => {
+  const nodeB = await startFakeNodeServer({ id: 'server-b' });
+  const ownership = createNodeOwnershipRegistry();
+
+  try {
+    await withHub([nodeB.node], ownership, async (hubUrl) => {
+      const createBody = JSON.stringify({ provider: 'claude', projectPath: '/home/x/app' });
+      const hubResponse = await hubRequest(`${hubUrl}/api/providers/sessions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CloudCLI-Node': 'server-b' },
+        body: createBody,
+      });
+      const responseBody = await hubResponse.json() as { servedBy: string };
+
+      assert.equal(responseBody.servedBy, 'server-b');
+      assert.equal(nodeB.receivedRequests[0].body, createBody);
+      assert.equal(nodeB.receivedRequests[0].headers['x-cloudcli-node'], undefined, 'a node that is also a hub must not reroute it');
+    });
+  } finally {
+    await nodeB.close();
+  }
+});
+
+test('an X-CloudCLI-Node header naming an unknown server is refused, and "local" stays on the hub', async () => {
+  const nodeB = await startFakeNodeServer({ id: 'server-b' });
+  const ownership = createNodeOwnershipRegistry();
+
+  try {
+    await withHub([nodeB.node], ownership, async (hubUrl) => {
+      const unknownServerResponse = await hubRequest(`${hubUrl}/api/commands/list`, {
+        method: 'POST',
+        headers: { 'X-CloudCLI-Node': 'server-x' },
+      });
+      const localResponse = await hubRequest(`${hubUrl}/api/commands/list`, {
+        method: 'POST',
+        headers: { 'X-CloudCLI-Node': 'local' },
+      });
+
+      assert.equal(unknownServerResponse.status, 400);
+      assert.equal((await localResponse.json() as { servedBy: string }).servedBy, 'local');
+      assert.equal(nodeB.receivedRequests.length, 0);
+    });
+  } finally {
+    await nodeB.close();
+  }
+});

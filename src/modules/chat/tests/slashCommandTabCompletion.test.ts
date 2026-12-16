@@ -26,6 +26,7 @@ vi.mock('@/shared/api', () => ({
     commands: { list: (...args: unknown[]) => listCommands(...args) },
     providers: { skills: (...args: unknown[]) => listSkills(...args) },
   },
+  projectServerRequestOptions: () => ({}),
 }));
 
 const { useSlashCommands } = await import('@/modules/chat/hooks/useSlashCommands');

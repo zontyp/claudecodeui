@@ -21,6 +21,7 @@ vi.mock('@/shared/api', () => ({
     commands: { list: (...args: unknown[]) => listCommands(...args) },
     providers: { skills: (...args: unknown[]) => listSkills(...args) },
   },
+  projectServerRequestOptions: () => ({}),
 }));
 
 const project: Project = {
@@ -73,7 +74,8 @@ test('assembles built-in, deduped skills and custom commands in that order', asy
     skillName: 'review',
   });
   assert.equal(result.current.error, false);
-  assert.deepEqual(listCommands.mock.calls[0], ['/work/triage-repo']);
+  // The second argument routes the call to a remote project's server; a hub-local project needs none.
+  assert.deepEqual(listCommands.mock.calls[0], ['/work/triage-repo', {}]);
   assert.deepEqual(listSkills.mock.calls[0], ['claude', { workspacePath: '/work/triage-repo' }]);
 });
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { api } from '@/shared/api';
+import { api, projectServerRequestOptions } from '@/shared/api';
 import type { LLMProvider, Project, SlashCommand } from '@/shared/types';
 
 type ProviderSkill = {
@@ -108,7 +108,7 @@ export function useProjectSlashCommands(
 
       try {
         const workspacePath = selectedProject.fullPath || selectedProject.path || '';
-        const response = await api.commands.list(workspacePath || selectedProject.path);
+        const response = await api.commands.list(workspacePath || selectedProject.path, projectServerRequestOptions(selectedProject));
 
         if (!response.ok) {
           throw new Error('Failed to fetch commands');

@@ -12,7 +12,7 @@ import type {
 import { useDropzone } from 'react-dropzone';
 import { useTranslation } from 'react-i18next';
 
-import { api, ApiRequestError } from '@/shared/api';
+import { api, ApiRequestError, projectServerRequestOptions } from '@/shared/api';
 import {
   MAX_CHAT_ATTACHMENT_COUNT,
   MAX_CHAT_ATTACHMENT_SIZE_BYTES,
@@ -611,7 +611,7 @@ export function useChatComposerState({
           args,
           rawArgs,
           context,
-        });
+        }, projectServerRequestOptions(selectedProject));
 
         if (!response.ok) {
           let errorMessage = `Failed to execute command (${response.status})`;
@@ -1399,7 +1399,7 @@ export function useChatComposerState({
             model: sendOptions.model,
             effort: sendOptions.effort,
             permissionMode: sendOptions.permissionMode,
-          });
+          }, projectServerRequestOptions(selectedProject));
           if (!response.ok) {
             throw new Error(`Failed to create session (${response.status})`);
           }

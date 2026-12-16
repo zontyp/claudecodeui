@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createNodeOwnershipRegistry } from '@/modules/nodes/services/node-ownership.service.js';
-import { fetchRemoteProjects } from '@/modules/nodes/services/remote-projects.service.js';
+import { fetchRemoteProjects, fetchRemoteRunningSessions } from '@/modules/nodes/services/remote-projects.service.js';
 
 import { createUnreachableNode, startFakeNodeServer } from './fake-node-server.js';
 
@@ -94,4 +94,30 @@ test('a server answering something other than a project list contributes nothing
 test('with no servers configured there is nothing to fetch', async () => {
   const remoteProjects = await fetchRemoteProjects({ nodes: [], ownership: createNodeOwnershipRegistry(), timeoutMs: 2_000 });
   assert.deepEqual(remoteProjects, []);
+});
+
+test('running sessions from every server are merged, tagged, and their ids are learned', async () => {
+  const runningOnB = '66666666-6666-4666-8666-666666666666';
+  const nodeB = await startFakeNodeServer({
+    id: 'server-b',
+    routes: (app) => {
+      app.get('/api/providers/sessions/running', (_req, res) => {
+        res.json({ success: true, data: { sessions: [{ sessionId: runningOnB, provider: 'claude', lastSeq: 3 }] } });
+      });
+    },
+  });
+  const ownership = createNodeOwnershipRegistry();
+
+  try {
+    const runningSessions = await fetchRemoteRunningSessions({
+      nodes: [nodeB.node, createUnreachableNode('server-down')],
+      ownership,
+      timeoutMs: 1_000,
+    });
+
+    assert.deepEqual(runningSessions, [{ sessionId: runningOnB, provider: 'claude', lastSeq: 3, nodeId: 'server-b' }]);
+    assert.equal(ownership.findOwnerNodeId(runningOnB), 'server-b');
+  } finally {
+    await nodeB.close();
+  }
 });

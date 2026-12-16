@@ -11,6 +11,7 @@ import { providerSkillsService } from '@/modules/providers/services/skills.servi
 import { sessionConversationsSearchService } from '@/modules/providers/services/session-conversations-search.service.js';
 import { sideQuestionsService } from '@/modules/providers/services/side-questions.service.js';
 import { sessionsService } from '@/modules/providers/services/sessions.service.js';
+import { appendRemoteRunningSessions } from '@/modules/nodes/index.js';
 import type {
   CustomProviderModelEffort,
   CustomProviderModelInput,
@@ -984,8 +985,8 @@ router.post(
 
 router.get(
   '/sessions/running',
-  asyncHandler(async (_req: Request, res: Response) => {
-    const sessions = await sessionsService.listRunningSessions();
+  asyncHandler(async (req: Request, res: Response) => {
+    const sessions = await appendRemoteRunningSessions(await sessionsService.listRunningSessions(), req);
     res.json(createApiSuccessResponse({ sessions }));
   }),
 );

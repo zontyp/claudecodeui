@@ -3,6 +3,7 @@ import {
   getStoredAuthToken,
   storeAuthToken,
 } from '@/shared/authToken';
+import type { Project } from '@/shared/types';
 import { IS_PLATFORM } from '@/shared/utils';
 import { readVoiceConfig, voiceConfigHeaders } from '@/shared/voiceConfig';
 
@@ -10,6 +11,18 @@ import { readVoiceConfig, voiceConfigHeaders } from '@/shared/voiceConfig';
 // defaults below can be merged with a caller's headers by spreading.
 export type ApiRequestOptions = Omit<RequestInit, 'headers'> & {
   headers?: Record<string, string>;
+};
+
+/**
+ * Returns request options that send a call addressing a project by path to the
+ * server the project lives on, for a multi-server hub. Calls that carry a
+ * project or session id are routed by that id and need none of this.
+ */
+export const projectServerRequestOptions = (project: Pick<Project, 'nodeId'> | null | undefined): ApiRequestOptions => {
+  if (!project?.nodeId) {
+    return {};
+  }
+  return { headers: { 'X-CloudCLI-Node': project.nodeId } };
 };
 
 // Utility function for authenticated API calls
@@ -455,7 +468,7 @@ export const api = {
       model?: unknown;
       effort?: unknown;
       permissionMode?: unknown;
-    }) => post('/api/providers/sessions', payload),
+    }, options: ApiRequestOptions = {}) => post('/api/providers/sessions', payload, options),
     sessionMessages: (
       sessionId: string,
       pagination: { limit?: number | null; offset?: number } = {},
@@ -506,8 +519,9 @@ export const api = {
   commands: {
     // `projectPath` stays optional: a workspace without a resolved path omits
     // the field entirely, which is what the server expects.
-    list: (projectPath: string | undefined) => post('/api/commands/list', { projectPath }),
-    execute: (payload: unknown) => post('/api/commands/execute', payload),
+    list: (projectPath: string | undefined, options: ApiRequestOptions = {}) =>
+      post('/api/commands/list', { projectPath }, options),
+    execute: (payload: unknown, options: ApiRequestOptions = {}) => post('/api/commands/execute', payload, options),
   },
 
   // Chat attachments, stored globally under ~/.cloudcli/assets

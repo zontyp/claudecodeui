@@ -41,6 +41,9 @@ type SessionUpsertedEvent = ServerEvent & {
     fullPath: string;
     displayName: string;
     isStarred: boolean;
+    /** Set by a multi-server hub on events relayed from another server. */
+    nodeId?: string;
+    nodeName?: string;
   } | null;
 };
 
@@ -840,6 +843,8 @@ export function useProjectsState({
             fullPath: upsert.project.fullPath,
             displayName: upsert.project.displayName,
             isStarred: upsert.project.isStarred,
+            nodeId: upsert.project.nodeId,
+            nodeName: upsert.project.nodeName,
             sessions: [],
             sessionMeta: { hasMore: false, total: 0 },
           } as Project;

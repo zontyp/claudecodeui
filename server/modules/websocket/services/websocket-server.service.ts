@@ -14,6 +14,14 @@ type WebSocketServerDependencies = {
   chat: Parameters<typeof handleChatConnection>[2];
   shell: Parameters<typeof handleShellConnection>[1];
   getPluginPort: Parameters<typeof handlePluginWsProxy>[2];
+  /**
+   * Multi-server hub only: returns the router that sends a browser chat
+   * socket's frames for other servers' sessions to those servers.
+   */
+  createChatFrameRouter?: (
+    browserSocket: WebSocket,
+    request: AuthenticatedWebSocketRequest,
+  ) => ((frame: Record<string, unknown>) => boolean) | undefined;
 };
 
 /**
@@ -104,7 +112,9 @@ export function createWebSocketServer(
     }
 
     if (pathname === '/ws') {
-      handleChatConnection(ws, incomingRequest, dependencies.chat);
+      handleChatConnection(ws, incomingRequest, dependencies.chat, {
+        routeIncomingFrame: dependencies.createChatFrameRouter?.(ws, incomingRequest),
+      });
       return;
     }
 

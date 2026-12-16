@@ -915,10 +915,19 @@ export async function runDetachedChatTurn(
   );
 }
 
+type ChatConnectionOptions = {
+  /**
+   * Multi-server hub: sees each parsed frame first and returns true when it
+   * sent the frame to another server, so it is not handled here.
+   */
+  routeIncomingFrame?: (frame: AnyRecord) => boolean;
+};
+
 export function handleChatConnection(
   ws: WebSocket,
   request: AuthenticatedWebSocketRequest,
-  dependencies: ChatWebSocketDependencies
+  dependencies: ChatWebSocketDependencies,
+  connectionOptions: ChatConnectionOptions = {},
 ): void {
   console.log('[INFO] Chat WebSocket connected');
   connectedClients.add(ws);
@@ -933,6 +942,9 @@ export function handleChatConnection(
       }
 
       const data = parsed as AnyRecord;
+      if (connectionOptions.routeIncomingFrame?.(data)) {
+        return;
+      }
       const messageType = typeof data.type === 'string' ? data.type : '';
 
       switch (messageType) {

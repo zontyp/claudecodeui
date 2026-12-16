@@ -12,12 +12,21 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 // A remote project's session page lists sessions the hub has not seen yet.
 const PROJECT_SESSIONS_PAGE_PATTERN = /^\/api\/projects\/[^/]+\/sessions(?:\?|$)/;
 
+/**
+ * Names the server a request is for when it carries no id to route by, such
+ * as creating a session from a project path. `local` means the hub itself.
+ */
+export const TARGET_NODE_HEADER = 'x-cloudcli-node';
+const LOCAL_NODE_ID = 'local';
+
 // Hop-by-hop headers belong to one connection, and the hub's own login must
 // never leave the hub.
 const REQUEST_HEADERS_NOT_FORWARDED = new Set([
   'host', 'connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'expect',
   'proxy-connection', 'te', 'trailer', 'content-length',
   'authorization', 'cookie', 'x-api-key',
+  // A node that is itself a hub must not reroute what was meant for it.
+  TARGET_NODE_HEADER,
 ]);
 
 // Node's fetch has already decoded the body, so its length and encoding no
@@ -38,8 +47,10 @@ type NodeProxyOptions = {
 
 /**
  * Returns middleware, mounted on `/api`, that forwards a request to the node
- * owning a project or session id found in its path or query string. Requests
- * with no remote id fall through to the hub's own routes unchanged.
+ * named by its X-CloudCLI-Node header, or else to the node owning a project or
+ * session id found in its path or query string. Requests for no remote node
+ * fall through to the hub's own routes unchanged; a header naming a server
+ * that is not configured is refused with 400.
  */
 export function createNodeProxyMiddleware(options: NodeProxyOptions): RequestHandler {
   const nodesById = new Map(options.nodes.map((node) => [node.id, node]));
@@ -50,7 +61,18 @@ export function createNodeProxyMiddleware(options: NodeProxyOptions): RequestHan
       return;
     }
 
-    const ownerNodeId = findRemoteOwnerNodeId(req, options.ownership);
+    const targetNodeId = req.get(TARGET_NODE_HEADER);
+    let ownerNodeId: string | undefined;
+    if (targetNodeId) {
+      if (targetNodeId !== LOCAL_NODE_ID && !nodesById.has(targetNodeId)) {
+        res.status(400).json({ error: `Unknown server "${targetNodeId}"` });
+        return;
+      }
+      ownerNodeId = targetNodeId;
+    } else {
+      ownerNodeId = findRemoteOwnerNodeId(req, options.ownership);
+    }
+
     const ownerNode = ownerNodeId ? nodesById.get(ownerNodeId) : undefined;
     if (!ownerNode) {
       next();

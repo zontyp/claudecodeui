@@ -23,6 +23,7 @@ import { getConnectableHost } from '../shared/networkHosts.js';
 import { createGitModule } from './modules/git/index.js';
 import {
     configuredNodes,
+    createChatFrameRouter,
     createNodeProxyMiddleware,
     NODE_PROXY_HEADERS_TIMEOUT_MS,
     nodeOwnership,
@@ -129,6 +130,7 @@ createWebSocketServer(server, {
         },
     },
     getPluginPort,
+    createChatFrameRouter,
 });
 
 app.use(cors({ exposedHeaders: ['X-Refreshed-Token', 'X-Auth-Error'] }));
