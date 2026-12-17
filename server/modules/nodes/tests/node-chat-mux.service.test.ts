@@ -40,7 +40,7 @@ async function withHubChat(
   const server = http.createServer();
   const webSocketServer = new WebSocketServer({ server });
   webSocketServer.on('connection', (browserSocket) => {
-    const nodeChatMux = createNodeChatMux({ browserSocket, nodes, ownership, reconnectDelayMs: 50 });
+    const nodeChatMux = createNodeChatMux({ browserSocket, listNodes: () => nodes, ownership, reconnectDelayMs: 50, nodeSyncIntervalMs: 0 });
     browserSocket.on('message', (rawFrame) => {
       const frame = JSON.parse(rawFrame.toString()) as Record<string, unknown>;
       if (!nodeChatMux.routeIncomingFrame(frame)) {
@@ -237,4 +237,44 @@ test('a message for an unreachable server gets a protocol_error naming the serve
     assert.match(String(protocolError.error), /server-down/);
     assert.equal(hub.isBrowserClosed(), false, 'an unreachable server does not take the hub socket down');
   });
+});
+
+test('a server that joins the list after the browser connected is reached by the next frame for it', async () => {
+  const nodeB = await startFakeNodeChatServer('server-b');
+  const ownership = createNodeOwnershipRegistry();
+  ownership.recordSessions('server-b', [{ id: REMOTE_SESSION_ID }]);
+  const listedNodes: ConfiguredNode[] = [];
+
+  try {
+    await withHubChat(listedNodes, ownership, async (hub) => {
+      // Tailnet mode: the machine came online after the browser opened the hub.
+      listedNodes.push(nodeB.node);
+      hub.sendFromBrowser({ type: 'chat.send', sessionId: REMOTE_SESSION_ID, content: 'hello late B' });
+
+      await waitFor(() => nodeB.receivedFrames.length === 1, 'frame reached the newly listed server');
+      assert.deepEqual(hub.localFrames, []);
+    });
+  } finally {
+    await nodeB.close();
+  }
+});
+
+test('a server that left the list is no longer routed to; its sessions fall back to the hub', async () => {
+  const nodeB = await startFakeNodeChatServer('server-b');
+  const ownership = createNodeOwnershipRegistry();
+  ownership.recordSessions('server-b', [{ id: REMOTE_SESSION_ID }]);
+  const listedNodes: ConfiguredNode[] = [nodeB.node];
+
+  try {
+    await withHubChat(listedNodes, ownership, async (hub) => {
+      // Tailnet mode: the machine went offline.
+      listedNodes.length = 0;
+      hub.sendFromBrowser({ type: 'chat.abort', sessionId: REMOTE_SESSION_ID });
+
+      await waitFor(() => hub.localFrames.length === 1, 'frame left to the hub');
+      assert.deepEqual(nodeB.receivedFrames, []);
+    });
+  } finally {
+    await nodeB.close();
+  }
 });

@@ -22,14 +22,16 @@ import { getConnectableHost } from '../shared/networkHosts.js';
 
 import { createGitModule } from './modules/git/index.js';
 import {
-    configuredNodes,
+    allowPrivateNetworkHealthChecks,
     createChatFrameRouter,
     createNodeProxyMiddleware,
     NODE_PROXY_HEADERS_TIMEOUT_MS,
+    nodeDirectory,
     nodeOwnership,
 } from './modules/nodes/index.js';
 import {
     authenticateToken,
+    authenticateTrustedHubWebSocket,
     authenticateWebSocket,
     authRoutes,
     validateApiKey,
@@ -115,6 +117,7 @@ createWebSocketServer(server, {
     verifyClient: {
         isPlatform: IS_PLATFORM,
         authenticateWebSocket,
+        authenticateTrustedHub: authenticateTrustedHubWebSocket,
     },
     chat: {
         runtime: providerRuntimeService,
@@ -133,6 +136,8 @@ createWebSocketServer(server, {
     createChatFrameRouter,
 });
 
+// Answers Chrome's private-network preflight for /health only, before cors() ends it.
+app.use('/health', allowPrivateNetworkHealthChecks);
 app.use(cors({ exposedHeaders: ['X-Refreshed-Token', 'X-Auth-Error'] }));
 
 function createBodyParsers(limit: string) {
@@ -177,7 +182,7 @@ app.use('/api/auth', parsePublicBody, authRoutes);
 // Multi-server hub: requests naming another server's project or session are
 // forwarded there; everything else falls through to the routes below.
 app.use('/api', createNodeProxyMiddleware({
-    nodes: configuredNodes,
+    listNodes: nodeDirectory.listNodes,
     ownership: nodeOwnership,
     authenticate: authenticateToken,
     headersTimeoutMs: NODE_PROXY_HEADERS_TIMEOUT_MS,

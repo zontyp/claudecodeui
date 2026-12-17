@@ -10,8 +10,11 @@ export type ConfiguredNode = {
   name: string;
   /** Base URL of the node's CloudCLI, without a trailing slash, e.g. `http://server-b:3001`. */
   url: string;
-  /** The node's own JWT_SECRET; the hub signs short-lived login tokens with it. Never sent to the browser. */
-  jwtSecret: string;
+  /**
+   * The node's own JWT_SECRET; the hub signs short-lived login tokens with it. Never sent to the browser.
+   * Null for a server found on the tailnet: that node trusts the hub by its Tailscale address instead.
+   */
+  jwtSecret: string | null;
   /** The node's user the tokens are issued for. CloudCLI is single-user, so this is almost always 1. */
   userId: number;
 };

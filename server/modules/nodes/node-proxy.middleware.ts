@@ -38,7 +38,8 @@ const RESPONSE_HEADERS_NOT_FORWARDED = new Set([
 ]);
 
 type NodeProxyOptions = {
-  nodes: ConfiguredNode[];
+  /** Returns the servers to forward to, read on every request: tailnet servers come and go. */
+  listNodes: () => ConfiguredNode[];
   ownership: NodeOwnershipRegistry;
   /** The hub's own login check, run before anything is forwarded. */
   authenticate: RequestHandler;
@@ -53,9 +54,8 @@ type NodeProxyOptions = {
  * that is not configured is refused with 400.
  */
 export function createNodeProxyMiddleware(options: NodeProxyOptions): RequestHandler {
-  const nodesById = new Map(options.nodes.map((node) => [node.id, node]));
-
   return (req: Request, res: ExpressResponse, next: NextFunction) => {
+    const nodesById = new Map(options.listNodes().map((node) => [node.id, node]));
     if (nodesById.size === 0) {
       next();
       return;
@@ -148,7 +148,10 @@ async function forwardToNode(
   if (nodeResponse.status === 401) {
     // Passing the 401 on would read as the hub login having expired.
     await nodeResponse.body?.cancel();
-    res.status(502).json({ error: `Server "${node.name}" rejected the hub's credentials; check its jwtSecret and userId` });
+    const howToFix = node.jwtSecret
+      ? 'check its jwtSecret and userId'
+      : 'check it runs with CLOUDCLI_TAILNET=1 and this hub carries the CloudCLI Tailscale tag';
+    res.status(502).json({ error: `Server "${node.name}" rejected the hub's credentials; ${howToFix}` });
     return;
   }
 

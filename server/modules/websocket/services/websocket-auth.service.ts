@@ -10,6 +10,16 @@ type WebSocketAuthDependencies = {
     username?: string;
     [key: string]: unknown;
   } | null;
+  /**
+   * Tailnet mode only: returns the user for a socket opened by another CloudCLI
+   * hub on the user's Tailscale network (trusted by its address), else null.
+   */
+  authenticateTrustedHub?: (request: AuthenticatedWebSocketRequest) => {
+    id?: string | number;
+    userId?: string | number;
+    username?: string;
+    [key: string]: unknown;
+  } | null;
 };
 
 /**
@@ -38,6 +48,14 @@ export function verifyWebSocketClient(
 
     request.user = user;
     console.log('[OK] Platform mode WebSocket authenticated for user:', user.username);
+    return true;
+  }
+
+  // Tailnet mode: a hub on the user's tailnet needs no token.
+  const trustedHubUser = dependencies.authenticateTrustedHub?.(request) ?? null;
+  if (trustedHubUser) {
+    request.user = trustedHubUser;
+    console.log('[OK] WebSocket authenticated for a tailnet hub as user:', trustedHubUser.username);
     return true;
   }
 

@@ -17,14 +17,19 @@ export type NodeChatMux = {
   routeIncomingFrame(frame: ChatFrame): boolean;
   /** Closes every upstream socket; called automatically when the browser socket closes. */
   close(): void;
+  /** Connects to servers that joined the list and drops ones that left; also runs on a timer. */
+  syncNodes(): void;
 };
 
 type NodeChatMuxOptions = {
   browserSocket: WebSocket;
-  nodes: ConfiguredNode[];
+  /** Returns the servers to keep chat sockets to; re-read on a timer, since tailnet servers come and go. */
+  listNodes: () => ConfiguredNode[];
   ownership: NodeOwnershipRegistry;
   /** First wait before reconnecting to an idle server that dropped; doubles up to 30 s. */
   reconnectDelayMs?: number;
+  /** How often to pick up servers that appeared or left; 0 turns the timer off (tests sync by hand). */
+  nodeSyncIntervalMs?: number;
 };
 
 // Broadcast while a node builds its project list — which the hub's own fan-out
@@ -35,6 +40,7 @@ const MAX_RECONNECT_DELAY_MS = 30_000;
 const MAX_QUEUED_FRAMES_PER_NODE = 100;
 // Tells the browser to reconnect: its existing reconnect logic then resubscribes and catches up.
 const SERVER_RESTART_CLOSE_CODE = 1012;
+const DEFAULT_NODE_SYNC_INTERVAL_MS = 15_000;
 
 type UpstreamConnection = {
   node: ConfiguredNode;
@@ -44,6 +50,8 @@ type UpstreamConnection = {
   isInUse: boolean;
   reconnectDelayMs: number;
   reconnectTimer: NodeJS.Timeout | null;
+  /** Set once the server left the list: its socket must not reconnect. */
+  isRemoved: boolean;
 };
 
 /**
@@ -88,7 +96,11 @@ export function createNodeChatMux(options: NodeChatMuxOptions): NodeChatMux {
     const chatSocketUrl = new URL('/ws', upstream.node.url);
     chatSocketUrl.protocol = chatSocketUrl.protocol === 'https:' ? 'wss:' : 'ws:';
     // A fresh short-lived token on every connect: a node checks it only at the handshake.
-    chatSocketUrl.searchParams.set('token', createNodeAuthToken(upstream.node));
+    // A tailnet node has no token; it trusts the hub by its Tailscale address.
+    const nodeAuthToken = createNodeAuthToken(upstream.node);
+    if (nodeAuthToken) {
+      chatSocketUrl.searchParams.set('token', nodeAuthToken);
+    }
 
     const socket = new WebSocket(chatSocketUrl, { headers: { [HUB_REQUEST_HEADER]: '1' } });
     upstream.socket = socket;
@@ -123,7 +135,7 @@ export function createNodeChatMux(options: NodeChatMuxOptions): NodeChatMux {
 
     socket.on('close', () => {
       upstream.socket = null;
-      if (isClosed) {
+      if (isClosed || upstream.isRemoved) {
         return;
       }
 
@@ -217,21 +229,67 @@ export function createNodeChatMux(options: NodeChatMuxOptions): NodeChatMux {
     return false;
   };
 
-  for (const node of options.nodes) {
-    const upstream: UpstreamConnection = {
-      node,
-      socket: null,
-      queuedFrames: [],
-      isInUse: false,
-      reconnectDelayMs: initialReconnectDelayMs,
-      reconnectTimer: null,
-    };
-    upstreamByNodeId.set(node.id, upstream);
-    connectUpstream(upstream);
-  }
+  const removeUpstream = (upstream: UpstreamConnection): void => {
+    upstream.isRemoved = true;
+    upstreamByNodeId.delete(upstream.node.id);
+    if (upstream.reconnectTimer) {
+      clearTimeout(upstream.reconnectTimer);
+      upstream.reconnectTimer = null;
+    }
+    if (upstream.socket) {
+      upstream.socket.terminate();
+      upstream.socket = null;
+      if (upstream.isInUse && browserSocket.readyState === WebSocket.OPEN) {
+        // Its live runs lost their stream; a browser reconnect resubscribes to what is left.
+        browserSocket.close(SERVER_RESTART_CLOSE_CODE, `Server "${upstream.node.name}" left`);
+      }
+    }
+  };
+
+  /**
+   * Opens a socket to every listed server not yet connected, and drops servers
+   * that left the list or moved to a new address. Runs at creation, on a timer,
+   * and before routing each browser frame.
+   */
+  const syncUpstreams = (): void => {
+    if (isClosed) {
+      return;
+    }
+    const listedNodes = options.listNodes();
+    const listedNodeById = new Map(listedNodes.map((node) => [node.id, node]));
+    for (const upstream of [...upstreamByNodeId.values()]) {
+      const listedNode = listedNodeById.get(upstream.node.id);
+      if (!listedNode || listedNode.url !== upstream.node.url) {
+        removeUpstream(upstream);
+      }
+    }
+    for (const node of listedNodes) {
+      if (upstreamByNodeId.has(node.id)) {
+        continue;
+      }
+      const upstream: UpstreamConnection = {
+        node,
+        socket: null,
+        queuedFrames: [],
+        isInUse: false,
+        reconnectDelayMs: initialReconnectDelayMs,
+        reconnectTimer: null,
+        isRemoved: false,
+      };
+      upstreamByNodeId.set(node.id, upstream);
+      connectUpstream(upstream);
+    }
+  };
+
+  syncUpstreams();
+  const nodeSyncIntervalMs = options.nodeSyncIntervalMs ?? DEFAULT_NODE_SYNC_INTERVAL_MS;
+  const nodeSyncTimer = nodeSyncIntervalMs > 0 ? setInterval(syncUpstreams, nodeSyncIntervalMs) : null;
 
   const close = (): void => {
     isClosed = true;
+    if (nodeSyncTimer) {
+      clearInterval(nodeSyncTimer);
+    }
     for (const upstream of upstreamByNodeId.values()) {
       if (upstream.reconnectTimer) {
         clearTimeout(upstream.reconnectTimer);
@@ -243,6 +301,7 @@ export function createNodeChatMux(options: NodeChatMuxOptions): NodeChatMux {
 
   return {
     routeIncomingFrame(frame) {
+      syncUpstreams();
       if (upstreamByNodeId.size === 0) {
         return false;
       }
@@ -264,5 +323,6 @@ export function createNodeChatMux(options: NodeChatMuxOptions): NodeChatMux {
       return true;
     },
     close,
+    syncNodes: syncUpstreams,
   };
 }

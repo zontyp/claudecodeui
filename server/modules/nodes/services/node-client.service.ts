@@ -15,8 +15,13 @@ const NODE_TOKEN_LIFETIME = '5m';
 /**
  * Returns a login token the node accepts: signed with the node's own
  * JWT_SECRET for its user, exactly as the node's login route would issue one.
+ * Returns null for a tailnet node, which needs no token. Used by this module's
+ * requests and by the chat mux's socket handshake.
  */
-export function createNodeAuthToken(node: ConfiguredNode): string {
+export function createNodeAuthToken(node: ConfiguredNode): string | null {
+  if (!node.jwtSecret) {
+    return null;
+  }
   return jwt.sign({ userId: node.userId, username: 'cloudcli-hub' }, node.jwtSecret, {
     expiresIn: NODE_TOKEN_LIFETIME,
   });
@@ -43,12 +48,13 @@ export async function requestFromNode(
   const abortController = new AbortController();
   const headersTimer = setTimeout(() => abortController.abort(), options.headersTimeoutMs);
 
+  const nodeAuthToken = createNodeAuthToken(node);
   try {
     return await fetch(`${node.url}${pathWithQuery}`, {
       method: options.method ?? 'GET',
       headers: {
         ...options.headers,
-        Authorization: `Bearer ${createNodeAuthToken(node)}`,
+        ...(nodeAuthToken ? { Authorization: `Bearer ${nodeAuthToken}` } : {}),
         [HUB_REQUEST_HEADER]: '1',
       },
       body: options.body ?? undefined,

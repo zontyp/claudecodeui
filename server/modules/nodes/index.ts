@@ -1,13 +1,14 @@
-import type { IncomingMessage } from 'node:http';
+import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
 
-import type { Request } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import type { WebSocket } from 'ws';
 
 import { createNodeChatMux } from './services/node-chat-mux.service.js';
 import { HUB_REQUEST_HEADER } from './services/node-client.service.js';
 import { createNodeOwnershipRegistry } from './services/node-ownership.service.js';
-import { loadConfiguredNodes } from './services/nodes-config.service.js';
+import { type ConfiguredNode, loadConfiguredNodes } from './services/nodes-config.service.js';
 import { fetchRemoteProjects, fetchRemoteRunningSessions } from './services/remote-projects.service.js';
+import { createTailnetPeerDirectory, readTailscaleStatus } from './services/tailnet-peers.service.js';
 
 // createNodeProxyMiddleware: used by the server entrypoint to forward requests for other servers' projects and sessions.
 export { createNodeProxyMiddleware } from './node-proxy.middleware.js';
@@ -18,13 +19,82 @@ const REMOTE_PROJECT_LIST_TIMEOUT_MS = 5_000;
 const REMOTE_RUNNING_SESSIONS_TIMEOUT_MS = 2_000;
 // How long a forwarded request waits for the other server to start answering.
 export const NODE_PROXY_HEADERS_TIMEOUT_MS = 30_000;
+// How often the tailnet is re-read for servers that joined or left.
+const TAILNET_REFRESH_INTERVAL_MS = 15_000;
 
 // Read once at startup from ~/.cloudcli/nodes.json (or CLOUDCLI_NODES_FILE); restart to apply changes.
-export const configuredNodes = loadConfiguredNodes();
+const fileNodes = loadConfiguredNodes();
+
+/**
+ * Tailnet mode (CLOUDCLI_TAILNET=1): every machine on the user's Tailscale
+ * network carrying CLOUDCLI_TAILNET_TAG (default `tag:cloudcli`) is a server
+ * this hub shows, and may act as a hub towards this server — no nodes file, no
+ * shared secrets. Off by default, so a plain install behaves as before.
+ */
+const isTailnetMode = process.env.CLOUDCLI_TAILNET === '1';
+const tailnetDirectory = isTailnetMode
+  ? createTailnetPeerDirectory({
+      tag: process.env.CLOUDCLI_TAILNET_TAG || 'tag:cloudcli',
+      port: Number.parseInt(process.env.CLOUDCLI_TAILNET_NODE_PORT || process.env.SERVER_PORT || '3001', 10),
+      readStatus: () => readTailscaleStatus(process.env.CLOUDCLI_TAILSCALE_BIN || 'tailscale'),
+      refreshIntervalMs: TAILNET_REFRESH_INTERVAL_MS,
+    })
+  : null;
+void tailnetDirectory?.refresh();
+
+/**
+ * Returns every server this hub shows: the nodes file first, then tailnet
+ * peers whose id the file does not already use. Read on every request, since
+ * tailnet servers come and go.
+ */
+function listNodes(): ConfiguredNode[] {
+  if (!tailnetDirectory) {
+    return fileNodes;
+  }
+  const fileNodeIds = new Set(fileNodes.map((node) => node.id));
+  return [...fileNodes, ...tailnetDirectory.listNodes().filter((node) => !fileNodeIds.has(node.id))];
+}
+
+/** True when this server may route to other servers now or later, so per-socket routing is worth setting up. */
+const mayHaveOtherServers = (): boolean => isTailnetMode || fileNodes.length > 0;
+
+// nodeDirectory: used by the server entrypoint to give the proxy middleware the current server list.
+export const nodeDirectory = { listNodes };
 export const nodeOwnership = createNodeOwnershipRegistry();
 
-if (configuredNodes.length > 0) {
-  console.log(`[nodes] Multi-server hub: ${configuredNodes.map((node) => node.name).join(', ')}`);
+if (fileNodes.length > 0) {
+  console.log(`[nodes] Multi-server hub: ${fileNodes.map((node) => node.name).join(', ')}`);
+}
+if (isTailnetMode) {
+  console.log('[nodes] Tailnet mode: servers are found on Tailscale and trusted by address');
+}
+
+/**
+ * Returns true when a request comes from another CloudCLI hub on this user's
+ * tailnet: tailnet mode is on, the request says it is a hub request, and its
+ * source address belongs to a peer carrying the CloudCLI tag. Used by the auth
+ * module to let such a hub in without a token. Tailscale authenticates every
+ * packet, so a peer's address cannot be spoofed from outside the tailnet.
+ */
+export function isTrustedTailnetHubRequest(remoteAddress: string | undefined, headers: IncomingHttpHeaders): boolean {
+  if (!tailnetDirectory || !headers[HUB_REQUEST_HEADER]) {
+    return false;
+  }
+  return tailnetDirectory.isTrustedAddress(remoteAddress);
+}
+
+/**
+ * Middleware for GET /health, used by the server entrypoint: lets the Pekzho
+ * launcher page check from the user's browser whether this machine is up.
+ * Chrome asks permission before a public page reaches a private address (a
+ * tailnet one), so the preflight is answered with
+ * Access-Control-Allow-Private-Network. Only /health gets this.
+ */
+export function allowPrivateNetworkHealthChecks(req: Request, res: Response, next: NextFunction): void {
+  if (req.method === 'OPTIONS' && req.get('access-control-request-private-network') === 'true') {
+    res.setHeader('Access-Control-Allow-Private-Network', 'true');
+  }
+  next();
 }
 
 /**
@@ -36,12 +106,13 @@ export async function appendRemoteProjects<LocalProject>(
   localProjects: LocalProject[],
   req: Request,
 ): Promise<Array<LocalProject | Record<string, unknown>>> {
-  if (configuredNodes.length === 0 || req.get(HUB_REQUEST_HEADER)) {
+  const nodes = listNodes();
+  if (nodes.length === 0 || req.get(HUB_REQUEST_HEADER)) {
     return localProjects;
   }
 
   const remoteProjects = await fetchRemoteProjects({
-    nodes: configuredNodes,
+    nodes,
     ownership: nodeOwnership,
     timeoutMs: REMOTE_PROJECT_LIST_TIMEOUT_MS,
   });
@@ -58,12 +129,13 @@ export async function appendRemoteRunningSessions<LocalRunningSession>(
   localRunningSessions: LocalRunningSession[],
   req: Request,
 ): Promise<Array<LocalRunningSession | Record<string, unknown>>> {
-  if (configuredNodes.length === 0 || req.get(HUB_REQUEST_HEADER)) {
+  const nodes = listNodes();
+  if (nodes.length === 0 || req.get(HUB_REQUEST_HEADER)) {
     return localRunningSessions;
   }
 
   const remoteRunningSessions = await fetchRemoteRunningSessions({
-    nodes: configuredNodes,
+    nodes,
     ownership: nodeOwnership,
     timeoutMs: REMOTE_RUNNING_SESSIONS_TIMEOUT_MS,
   });
@@ -72,18 +144,18 @@ export async function appendRemoteRunningSessions<LocalRunningSession>(
 
 /**
  * Returns the chat frame router for one browser socket, used by the WebSocket
- * server on every /ws connection. Returns undefined when no servers are
- * configured, so a single-server install opens no extra sockets, and for a
- * connection from another hub, so two hubs listing each other do not open
- * sockets to each other without end.
+ * server on every /ws connection. Returns undefined when this server can never
+ * have other servers, so a single-server install opens no extra sockets, and
+ * for a connection from another hub, so two hubs listing each other do not
+ * open sockets to each other without end.
  */
 export function createChatFrameRouter(
   browserSocket: WebSocket,
   request: IncomingMessage,
 ): ((frame: Record<string, unknown>) => boolean) | undefined {
-  if (configuredNodes.length === 0 || request.headers[HUB_REQUEST_HEADER]) {
+  if (!mayHaveOtherServers() || request.headers[HUB_REQUEST_HEADER]) {
     return undefined;
   }
-  const nodeChatMux = createNodeChatMux({ browserSocket, nodes: configuredNodes, ownership: nodeOwnership });
+  const nodeChatMux = createNodeChatMux({ browserSocket, listNodes, ownership: nodeOwnership });
   return nodeChatMux.routeIncomingFrame;
 }

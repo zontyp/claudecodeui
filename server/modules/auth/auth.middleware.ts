@@ -1,6 +1,7 @@
 // @ts-nocheck -- JWT request augmentation is narrowed by Auth route contracts.
 import jwt from 'jsonwebtoken';
 
+import { isTrustedTailnetHubRequest } from '@/modules/nodes/index.js';
 import { IS_PLATFORM, secretsMatch } from '@/shared/utils.js';
 
 import { userDb, appConfigDb } from '../database/index.js';
@@ -35,6 +36,16 @@ const authenticateToken = async (req, res, next) => {
     } catch (error) {
       console.error('Platform mode error:', error);
       return res.status(500).json({ error: 'Platform mode: Failed to fetch user' });
+    }
+  }
+
+  // Tailnet mode: another CloudCLI hub on this user's Tailscale network is
+  // trusted by its address (no token); it acts as this server's single user.
+  if (isTrustedTailnetHubRequest(req.socket?.remoteAddress, req.headers)) {
+    const user = userDb.getFirstUser();
+    if (user) {
+      req.user = user;
+      return next();
     }
   }
 
@@ -153,10 +164,21 @@ const authenticateWebSocket = (token) => {
   }
 };
 
+// Tailnet mode: lets another CloudCLI hub on the user's tailnet open a chat
+// socket without a token, as this server's single user. Returns null otherwise.
+const authenticateTrustedHubWebSocket = (request) => {
+  if (!isTrustedTailnetHubRequest(request.socket?.remoteAddress, request.headers)) {
+    return null;
+  }
+  const user = userDb.getFirstUser();
+  return user ? { id: user.id, userId: user.id, username: user.username } : null;
+};
+
 export {
   validateApiKey,
   authenticateToken,
   generateToken,
   authenticateWebSocket,
+  authenticateTrustedHubWebSocket,
   JWT_SECRET
 };

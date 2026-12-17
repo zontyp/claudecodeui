@@ -37,7 +37,7 @@ async function withHub(
 ): Promise<void> {
   const app = express();
   app.use('/api', createNodeProxyMiddleware({
-    nodes,
+    listNodes: () => nodes,
     ownership,
     authenticate: fakeHubAuthenticate,
     headersTimeoutMs: 2_000,
@@ -200,7 +200,7 @@ test('an unreachable server answers 502 naming the server and never the secret',
 
     assert.equal(hubResponse.status, 502);
     assert.match(responseText, /server-down/);
-    assert.doesNotMatch(responseText, new RegExp(offlineNode.jwtSecret));
+    assert.doesNotMatch(responseText, new RegExp(offlineNode.jwtSecret ?? 'no-secret'));
   });
 });
 
