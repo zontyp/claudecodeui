@@ -1,0 +1,215 @@
+/* ============================================================================
+   🎨 pekchat.css — PekChat's look: calm, flat, business-like, in the style of an
+   admin console (white page, light-gray side panel, one blue accent, thin gray
+   lines, no glass). Loaded AFTER index.css, so it only overrides CloudCLI's
+   tokens and a handful of marker classes (`pek-*`) — upstream components stay
+   almost untouched, which keeps upstream merges cheap.
+
+   🔬 Every colour below was MEASURED from reference screenshots (light + dark,
+   2026-12-18), not guessed — see pekchat-fork-plan.md §7. We copy the style
+   only: no logos, icons, wording or CSS from anyone else.
+   ============================================================================ */
+
+/* 🌤️ Light — white page, warm light-gray side panel, one calm blue */
+:root {
+  --background: 0 0% 100%;               /* #ffffff page */
+  --foreground: 24 8.8% 11.2%;           /* #1f1c1a warm near-black text */
+  --card: 0 0% 100%;
+  --card-foreground: 24 8.8% 11.2%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 24 8.8% 11.2%;
+  --primary: 222.8 55.8% 54.7%;          /* #4b70cc the ONE accent: buttons, links, active tab */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 12 13.5% 92.7%;           /* #efebea hover / selected pill */
+  --secondary-foreground: 24 8.8% 11.2%;
+  --muted: 40 17.6% 96.7%;               /* #f8f7f5 code boxes, quiet fills */
+  --muted-foreground: 12 2.3% 42.2%;     /* #6e6a69 descriptions, table headers */
+  --accent: 12 13.5% 92.7%;
+  --accent-foreground: 24 8.8% 11.2%;
+  --border: 36 9.1% 89.2%;               /* #e6e4e1 the thin line everywhere */
+  --input: 36 9.1% 89.2%;
+  --ring: 222.8 55.8% 54.7%;
+  --radius: 0.375rem;                    /* 6px — small, square-ish corners */
+
+  /* 🧊 no glass anywhere: flat surfaces, no blur, no floating shadows */
+  --nav-glass-bg: 40 14.3% 95.9% / 1;
+  --nav-glass-blur: 0px;
+  --nav-glass-saturate: 1;
+  --nav-tab-glow: 0 0% 0% / 0;
+  --nav-tab-ring: 0 0% 0% / 0;
+  --nav-float-shadow: 0 0% 0% / 0;
+  --nav-float-ring: 36 9.1% 89.2% / 1;
+  --nav-divider-color: 36 9.1% 89.2% / 1;
+  --nav-input-bg: 0 0% 100% / 1;
+  --nav-input-focus-ring: 222.8 55.8% 54.7% / 0.35;
+
+  /* 🧭 PekChat-only tokens */
+  --pek-sidebar: 40 14.3% 95.9%;         /* #f6f5f3 the side panel */
+  --pek-selected: 12 13.5% 92.7%;        /* #efebea selected row */
+  --pek-selected-bar: 12 2.3% 42.2%;     /* #6e6a69 the little bar left of a selected row */
+  --pek-info: 222.9 100% 97.3%;          /* #f1f5ff soft-blue "getting started" cards */
+  --pek-link: 222.8 55.8% 54.7%;
+  --pek-online: 142 60% 40%;             /* green status dot */
+}
+
+/* 🌙 Dark — charcoal page, near-black side panel, same blue a notch deeper */
+.dark {
+  --background: 0 0% 11.8%;              /* #1e1e1e page */
+  --foreground: 40 7.3% 92%;             /* #ecebe9 */
+  --card: 0 0% 11.8%;
+  --card-foreground: 40 7.3% 92%;
+  --popover: 0 0% 13.7%;                 /* #232323 menus float a touch lighter */
+  --popover-foreground: 40 7.3% 92%;
+  --primary: 224 47.9% 47.5%;            /* #3f5eb3 */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 13.3%;               /* #222222 hover / selected */
+  --secondary-foreground: 40 7.3% 92%;
+  --muted: 0 0% 13.7%;
+  --muted-foreground: 36 2.8% 64.9%;     /* #a8a6a3 */
+  --accent: 0 0% 13.3%;
+  --accent-foreground: 40 7.3% 92%;
+  --border: 0 0% 17.6%;                  /* #2d2d2d */
+  --input: 0 0% 17.6%;
+  --ring: 228.5 67.1% 72.5%;
+
+  --nav-glass-bg: 0 0% 9% / 1;
+  --nav-float-ring: 0 0% 17.6% / 1;
+  --nav-divider-color: 0 0% 17.6% / 1;
+  --nav-input-bg: 0 0% 11.8% / 1;
+  --nav-input-focus-ring: 228.5 67.1% 72.5% / 0.35;
+
+  --pek-sidebar: 0 0% 9%;                /* #171717 */
+  --pek-selected: 0 0% 13.3%;            /* #222222 */
+  --pek-selected-bar: 330 1.4% 72.2%;    /* #b9b7b8 */
+  --pek-info: 224 30% 15%;
+  --pek-link: 228.5 67.1% 72.5%;         /* #8a9ce8 links read lighter on dark */
+}
+
+/* ✍️ A clean neutral sans: Inter when the machine has it, else the OS's own UI font.
+   No web-font download — nothing is fetched from a third party. */
+body {
+  font-family: Inter, 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ───────────────────────── 🧭 Side panel ───────────────────────── */
+
+/* the panel itself: flat light-gray, thin line on its right, no blur */
+.pek-sidebar {
+  background: hsl(var(--pek-sidebar)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 🐦 brand row: the Pekzho bird + lowercase wordmark, like the Pekzho web chat */
+.pek-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  color: hsl(var(--foreground));
+  text-decoration: none;
+}
+.pek-brand-bird { width: 34px; height: 24px; flex: 0 0 auto; color: hsl(var(--muted-foreground)); }
+.pek-brand-word { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; }
+
+/* 🗂️ session rows: flat, full-width, no card border. Hover = soft gray;
+   selected = gray pill + a short dark bar on its left edge. */
+.pek-session-row {
+  border-color: transparent !important;
+  background: transparent !important;
+  border-radius: 0.375rem !important;
+  box-shadow: none !important;
+}
+.pek-session-row:hover { background: hsl(var(--pek-selected)) !important; }
+.pek-session-row[data-pek-selected='true'] {
+  background: hsl(var(--pek-selected)) !important;
+  box-shadow: inset 3px 0 0 hsl(var(--pek-selected-bar)) !important;
+}
+.pek-session-row[data-pek-selected='true'] .pek-session-title { font-weight: 600; }
+
+/* ➕ "new session" = a quiet outlined button (Pekzho's "add window"), not a big blue bar */
+.pek-new-session {
+  background: hsl(var(--background)) !important;
+  color: hsl(var(--muted-foreground)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
+}
+.pek-new-session:hover { color: hsl(var(--foreground)) !important; background: hsl(var(--pek-selected)) !important; }
+
+/* 🔎 search box: white field with a thin border, blue ring on focus */
+.pek-sidebar .nav-search-input {
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 0.375rem !important;
+}
+
+/* ───────────────────────── 💬 Chat box (composer) ───────────────────────── */
+
+/* 👀 idle: a clearly visible outline so you can always find the box —
+   white on the dark page; on the white light page, white would vanish, so a firm gray */
+.pek-composer {
+  border: 1px solid hsl(30 4% 76%) !important;   /* #c4c1bd */
+  box-shadow: none !important;
+}
+.dark .pek-composer { border-color: hsl(0 0% 100% / 0.85) !important; }
+
+/* ⬇️ sit 4px lower: 20px gap under the box on desktop instead of upstream's 24px */
+@media (min-width: 768px) {
+  .chat-composer-shell { padding-bottom: 1.25rem !important; }
+}
+
+/* 📏 ~20% shorter box: the text area starts at ONE line (rows=1 in ChatComposer) and still grows as you type */
+
+/* ✍️ typing: a solid blue, a notch DARKER than the accent, plus a soft blue halo */
+.pek-composer:focus-within {
+  border-color: hsl(223 52% 44%) !important;     /* #3658ab */
+  box-shadow: 0 0 0 1px hsl(223 52% 44%) !important;
+}
+.dark .pek-composer:focus-within {
+  border-color: hsl(224 50% 40%) !important;     /* #334f99 */
+  box-shadow: 0 0 0 1px hsl(224 50% 40%) !important;
+}
+
+/* ───────────────────────── 🗨️ Your messages in the chat ───────────────────────── */
+
+/* the same flat gray pill as the selected session in the sidebar: 6px corners, no border,
+   no shadow, the console's sans font — calm, readable, clearly "you" */
+.pek-user-bubble {
+  background: hsl(var(--pek-selected)) !important;
+  border-color: transparent !important;
+  border-radius: 0.375rem !important;
+  box-shadow: none !important;
+  font-family: inherit !important;
+}
+/* 🌙 the sidebar's #222 vanishes on the #1e1e1e chat page — one step lighter here */
+.dark .pek-user-bubble { background: hsl(0 0% 17.6%) !important; }   /* #2d2d2d */
+.pek-user-bubble .prose,
+.pek-user-bubble .font-serif { font-family: inherit !important; }
+
+/* ✍️ one font for the whole conversation: replies drop upstream's serif (Merriweather)
+   and use the same sans as your messages and the rest of the app. Code stays monospace. */
+.chat-message .font-serif,
+.chat-message .prose { font-family: inherit !important; }
+
+/* ───────────────────────── 📑 View tabs (Chat · Shell · Files · Git) ───────────────────────── */
+
+/* plain text tabs on a baseline, the active one underlined in blue — no pill bar */
+.pek-tabs {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  gap: 0.75rem;
+}
+.pek-tabs [role='tab'] {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  color: hsl(var(--muted-foreground));
+}
+.pek-tabs [role='tab']:hover { color: hsl(var(--foreground)); }
+.pek-tabs [role='tab'][aria-selected='true'] {
+  color: hsl(var(--pek-link)) !important;
+  border-bottom-color: hsl(var(--pek-link)) !important;
+}

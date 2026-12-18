@@ -12,6 +12,8 @@ import { buildProjectSessionTree } from '@/modules/sidebar/utils/projectSessionT
 
 const FORK_INDENT_PX = 12;
 const MAX_FORK_INDENT_DEPTH = 4;
+// ➕ PekChat: "New Session" sits below a project's sessions, not above them
+const NEW_SESSION_ON_TOP = false;
 
 type SidebarProjectSessionsProps = {
   project: Project;
@@ -197,12 +199,13 @@ export default function SidebarProjectSessions({
       ? t('sessions.selectAllLoaded')
       : t('sessions.selectAll');
 
-  return (
-    <div className="ml-1.5 space-y-1 border-l border-border/70 pl-1.5">
-      {isCompact ? (
+  // ➕ The "New Session" button, built once so PekChat can place it UNDER the session list
+  //    (upstream puts it on top) — flip NEW_SESSION_ON_TOP to go back.
+  const newSessionButton = (
+      isCompact ? (
         <div className="px-3 pb-1 pt-1">
           <button
-            className="flex h-8 w-full items-center justify-center gap-2 rounded-md bg-primary text-xs font-medium text-primary-foreground transition-all duration-150 hover:bg-primary/90 active:scale-[0.98]"
+            className="pek-new-session flex h-8 w-full items-center justify-center gap-2 rounded-md bg-primary text-xs font-medium text-primary-foreground transition-all duration-150 hover:bg-primary/90 active:scale-[0.98]"
             onClick={() => {
               onProjectSelect(project);
               onNewSession(project);
@@ -216,13 +219,18 @@ export default function SidebarProjectSessions({
         <Button
           variant="default"
           size="sm"
-          className="flex h-8 w-full justify-start gap-2 bg-primary text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          className="pek-new-session flex h-8 w-full justify-start gap-2 bg-primary text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           onClick={() => onNewSession(project)}
         >
           <Plus className="h-3 w-3" />
           {t('sessions.newSession')}
         </Button>
-      )}
+      )
+  );
+
+  return (
+    <div className="ml-1.5 space-y-1 border-l border-border/70 pl-1.5">
+      {NEW_SESSION_ON_TOP && newSessionButton}
 
       {(isSelecting || (initialSessionsLoaded && selectableSessionIds.length > 0)) && (
         <div className={cn('space-y-1', isCompact && 'px-3')}>
@@ -397,6 +405,8 @@ export default function SidebarProjectSessions({
           )}
         </>
       )}
+
+      {!NEW_SESSION_ON_TOP && newSessionButton}
     </div>
   );
 }

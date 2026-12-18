@@ -4,6 +4,8 @@ import { scan } from 'react-scan'
 
 import App from '@/App'
 import '@/index.css'
+// 🎨 PekChat's look — loaded after index.css so it only overrides tokens + `pek-*` classes
+import '@/themes/pekchat.css'
 import 'katex/dist/katex.min.css'
 
 // Initialize i18n

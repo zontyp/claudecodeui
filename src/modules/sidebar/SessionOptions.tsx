@@ -1,10 +1,19 @@
 import { useEffect, useRef } from 'react';
-import { Archive, Check, Edit2, GitBranch, MoreHorizontal, Trash2, X } from 'lucide-react';
+import { Archive, Check, Edit2, Folder, GitBranch, GitCompare, MessageSquare, MoreHorizontal, Terminal, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { ActionMenu } from '@/shared/ui';
 import { cn } from '@/shared/utils';
-import type { LLMProvider } from '@/shared/types';
+import type { AppTab, LLMProvider } from '@/shared/types';
+import { useOptionalWorkspaceView } from '@/modules/project-workspace';
+
+// 🧭 PekChat: the header tab bar is gone, so a session's views open from its ⋯ menu.
+const SESSION_VIEWS: { view: AppTab; label: string; icon: typeof Folder }[] = [
+  { view: 'chat',  label: 'Chat',           icon: MessageSquare },
+  { view: 'files', label: 'Show files',     icon: Folder },
+  { view: 'shell', label: 'Open shell',     icon: Terminal },
+  { view: 'git',   label: 'Source control', icon: GitCompare },
+];
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
 import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
 import { PROVIDER_LABELS } from '@/modules/sidebar/utils/sidebarProjectFormatting';
@@ -33,6 +42,8 @@ type SessionOptionsProps = {
   onFork?: () => void;
   /** Withheld where the row has nowhere to send an archive or delete. */
   canDelete?: boolean;
+  /** 🧭 PekChat: opens this session (as a row click does); the menu then switches the view. */
+  onOpenSession?: () => void;
   className?: string;
   t: TFunction;
 };
@@ -63,10 +74,25 @@ export default function SessionOptions({
   onDeleteSession,
   onFork,
   canDelete = true,
+  onOpenSession,
   className,
   t,
 }: SessionOptionsProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const workspaceView = useOptionalWorkspaceView();
+  // 🧭 "Chat · Show files · Open shell · Source control" — open the session first, then flip the
+  //    main area to that view (the select resets to chat; this runs after it, so the view wins)
+  const viewItems = workspaceView && onOpenSession
+    ? SESSION_VIEWS.map(({ view, label, icon }) => ({
+      key: `view-${view}`,
+      label,
+      icon,
+      onSelect: () => {
+        onOpenSession();
+        workspaceView.setActiveTab(view);
+      },
+    }))
+    : [];
   const showRename = isEditing;
   const providerLabel = PROVIDER_LABELS[provider];
   const { copyState, copyLabel, setOptionsOpen, handleCopyAction, isCopyPending, CopyStateIcon } =
@@ -167,10 +193,12 @@ export default function SessionOptions({
             </div>
           )}
           items={[
+            ...viewItems,
             ...(projectId !== null ? [{
               key: 'rename',
               label: 'Rename session',
               icon: Edit2,
+              showDividerBefore: viewItems.length > 0,
               onSelect: () => {
                 onStartEditingSession(projectId, sessionId, sessionName);
               },

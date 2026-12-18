@@ -1,5 +1,7 @@
-import { Settings, ArrowUpCircle, Bug, AlertTriangle } from 'lucide-react';
+import { Settings, ArrowUpCircle, Bug, AlertTriangle, PanelLeftClose, SlidersHorizontal } from 'lucide-react';
 import type { TFunction } from 'i18next';
+
+import { toggleQuickSettings } from '@/modules/quick-settings-panel';
 
 import { IS_PLATFORM } from '@/shared/utils';
 import type { ReleaseInfo } from '@/shared/types';
@@ -8,6 +10,10 @@ const GITHUB_ISSUES_URL = 'https://github.com/siteboon/claudecodeui/issues/new';
 const GITHUB_REPO_URL = 'https://github.com/siteboon/claudecodeui';
 
 const DISCORD_INVITE_URL = 'https://discord.gg/buxwujPNRE';
+// 🙈 PekChat: upstream's community links stay hidden (flip to true to bring them back)
+const SHOW_UPSTREAM_COMMUNITY_LINKS = false;
+// 🙈 PekChat: no "built on CloudCLI vX" line at the bottom (credit stays in Settings → About)
+const SHOW_BRAND_LINE = false;
 
 function DiscordIcon({ className }: { className?: string }) {
   return (
@@ -25,6 +31,8 @@ type SidebarFooterProps = {
   currentVersion: string;
   onShowVersionModal: () => void;
   onShowSettings: () => void;
+  /** ⇤ PekChat: the collapse button sits here, above Settings */
+  onCollapseSidebar?: () => void;
   t: TFunction;
 };
 
@@ -37,6 +45,7 @@ export default function SidebarFooter({
   currentVersion,
   onShowVersionModal,
   onShowSettings,
+  onCollapseSidebar,
   t,
 }: SidebarFooterProps) {
   return (
@@ -108,6 +117,10 @@ export default function SidebarFooter({
       {/* Community + Settings */}
       <div className="nav-divider" />
 
+      {/* 🙈 PekChat hides upstream's "Report Issue" + "Join Community" (CloudCLI's GitHub
+          + Discord) — our users' support lives at pekzho.com. Gated, not deleted, so
+          upstream edits to these blocks still merge. */}
+      {SHOW_UPSTREAM_COMMUNITY_LINKS && (<>
       {/* Desktop Report Issue */}
       <div className="hidden px-2 pt-1.5 md:block">
         <a
@@ -133,6 +146,21 @@ export default function SidebarFooter({
           <span className="text-sm">{t('actions.joinCommunity')}</span>
         </a>
       </div>
+      </>)}
+
+      {/* ⇤ PekChat: collapse the sidebar from down here, right-aligned above Settings */}
+      {onCollapseSidebar && (
+        <div className="hidden justify-end px-2 pt-1.5 md:flex">
+          <button
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+            onClick={onCollapseSidebar}
+            title={t('tooltips.hideSidebar')}
+            aria-label={t('tooltips.hideSidebar')}
+          >
+            <PanelLeftClose className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Desktop settings */}
       <div className="hidden px-2 py-1.5 md:block">
@@ -143,10 +171,19 @@ export default function SidebarFooter({
           <Settings className="h-3.5 w-3.5" />
           <span className="text-sm">{t('actions.settings')}</span>
         </button>
+        {/* ⚡ PekChat: quick settings live here now (the floating tab on the chat's right edge is gone) */}
+        <button
+          className="mt-0.5 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+          onClick={toggleQuickSettings}
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          <span className="text-sm">Quick settings</span>
+        </button>
       </div>
 
-      {/* Desktop version brand line (OSS mode only) */}
-      {!IS_PLATFORM && (
+      {/* Desktop version brand line (OSS mode only) — 🙈 hidden in PekChat; the CloudCLI
+          credit + source link the licence asks for stays in Settings → About */}
+      {SHOW_BRAND_LINE && !IS_PLATFORM && (
         <div className="hidden px-3 py-2 text-center md:block">
           <a
             href={GITHUB_REPO_URL}
@@ -154,11 +191,13 @@ export default function SidebarFooter({
             rel="noopener noreferrer"
             className="text-[10px] text-muted-foreground/40 transition-colors hover:text-muted-foreground"
           >
-            CloudCLI v{currentVersion} – {t('branding.openSource')}
+            {/* ⚖️ AGPL credit: PekChat is built on CloudCLI — keep this line and its source link */}
+            pekzho · built on CloudCLI v{currentVersion} – {t('branding.openSource')}
           </a>
         </div>
       )}
 
+      {SHOW_UPSTREAM_COMMUNITY_LINKS && (<>
       {/* Mobile Report Issue */}
       <div className="px-3 pt-3 md:hidden">
         <a
@@ -188,6 +227,7 @@ export default function SidebarFooter({
           <span className="text-sm font-normal text-foreground">{t('actions.joinCommunity')}</span>
         </a>
       </div>
+      </>)}
 
       {/* Mobile settings */}
       <div className="px-3 pb-3 pt-2 md:hidden">
@@ -199,6 +239,16 @@ export default function SidebarFooter({
             <Settings className="h-4 w-4 text-muted-foreground" />
           </div>
           <span className="text-sm font-normal text-foreground">{t('actions.settings')}</span>
+        </button>
+        {/* ⚡ PekChat: quick settings on phones too */}
+        <button
+          className="mt-2 flex h-10 w-full items-center gap-3 rounded-xl bg-muted/40 px-3.5 transition-all hover:bg-muted/60 active:scale-[0.98]"
+          onClick={toggleQuickSettings}
+        >
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-background/80">
+            <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
+          </div>
+          <span className="text-sm font-normal text-foreground">Quick settings</span>
         </button>
       </div>
     </div>

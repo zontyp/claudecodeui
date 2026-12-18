@@ -304,6 +304,11 @@ export default function SidebarRecentConversations({
                     __projectId: conversation.projectId ?? undefined,
                   })
                   : undefined}
+                onOpenSession={() => onConversationSelect(
+                  conversation.projectId,
+                  conversation.sessionId,
+                  conversation.provider,
+                )}
                 t={t}
               />
             </div>

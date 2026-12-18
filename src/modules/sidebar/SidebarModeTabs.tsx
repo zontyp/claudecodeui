@@ -20,6 +20,8 @@ type SidebarModeTabsProps = {
   searchMode: SidebarSearchMode;
   onSearchModeChange: (mode: SidebarSearchMode) => void;
   runningSessionsCount: number;
+  /** 🧭 PekChat: which tabs to show (e.g. just projects + conversations); all four when omitted */
+  modes?: SidebarSearchMode[];
   t: TFunction;
 };
 
@@ -35,14 +37,17 @@ export default function SidebarModeTabs({
   searchMode,
   onSearchModeChange,
   runningSessionsCount,
+  modes,
   t,
 }: SidebarModeTabsProps) {
-  const tabs: ModeTab[] = [
+  const allTabs: ModeTab[] = [
     { mode: 'projects', label: t('search.modeProjects'), icon: Folder, showLabel: true },
     { mode: 'conversations', label: t('search.modeConversations'), icon: MessageSquare, showLabel: true },
     { mode: 'running', label: t('search.runningTooltip', 'Running sessions'), icon: Activity, showLabel: false },
     { mode: 'archived', label: t('search.archiveOnlyTooltip', 'Archive only'), icon: Archive, showLabel: false },
   ];
+  // 🧭 PekChat passes `modes` to show only some tabs; without it, upstream's full row
+  const tabs: ModeTab[] = modes ? allTabs.filter((tab) => modes.includes(tab.mode)) : allTabs;
 
   const activeIndex = tabs.findIndex((tab) => tab.mode === searchMode);
   const { rowRef, mirrorRef, visibleIndexes } = useTabOverflow(tabs.length, activeIndex);

@@ -10,6 +10,7 @@ import { MarkdownWorkspaceContext } from '@/modules/chat/context/MarkdownWorkspa
 import { TranscriptSessionContext } from '@/modules/chat/context/TranscriptSessionContext';
 import { api } from '@/shared/api';
 import { readDraftText, writeDraftText } from '@/shared/chatDrafts';
+import { getSessionTitle } from '@/shared/utils';
 import type {
   ChatMessage,
   LLMProvider,
@@ -708,6 +709,12 @@ function ChatInterface({
           model={currentProviderModel}
           availableModelOptions={currentProviderModelOptions}
           onSelectModel={handleSelectComposerModel}
+          // 🏷️ PekChat: model · session · project under the box (the header bar is hidden)
+          contextLine={{
+            provider,
+            sessionTitle: selectedSession ? getSessionTitle(selectedSession) : t('shell.status.newSession', { defaultValue: 'New Session' }),
+            projectName: selectedProject?.displayName ?? '',
+          }}
           modelsLoading={providerModelsLoading}
           tokenBudget={tokenBudget}
           onShowTokenUsage={showCostModal}

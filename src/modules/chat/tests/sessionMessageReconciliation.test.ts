@@ -70,6 +70,14 @@ test('keeps the existing optimistic text reconciliation behavior', () => {
   assert.deepEqual(removeOptimisticUserEchoes([persisted], [local]), []);
 });
 
+test('matches a sent message whose saved copy is stamped by a machine clock running behind', () => {
+  // 🕰️ the browser is right, the machine is ~23 s slow: the saved "hi" looks older than the send
+  const local = createUserMessage('local_text', '2026-12-18T21:36:37.000Z', { content: 'hi' });
+  const persisted = createUserMessage('claude_text', '2026-12-18T21:36:14.000Z', { content: 'hi' });
+
+  assert.deepEqual(removeOptimisticUserEchoes([persisted], [local]), []);
+});
+
 test('a replacement echo survives a kept turn that repeats its text', () => {
   // The exact shape a rewind that branches produces: the turn that survived
   // the cut is re-stamped to the moment of the copy, one second before the

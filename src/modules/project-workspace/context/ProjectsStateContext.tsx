@@ -201,6 +201,16 @@ export function useProjectActiveSessionState(): ProjectActiveSessionState {
 }
 
 /**
+ * 🧭 PekChat: lets the sidebar switch the main area's view (chat · files · shell · git).
+ * PekChat hides the header tab bar, so a session's ⋯ menu is where these views live now.
+ * Null outside the workspace (exports, tests) instead of throwing.
+ */
+export function useOptionalWorkspaceView(): Pick<ProjectMainState, 'activeTab' | 'setActiveTab'> | null {
+  const main = useContext(ProjectMainContext);
+  return main ? { activeTab: main.activeTab, setActiveTab: main.setActiveTab } : null;
+}
+
+/**
  * The project list and a silent refresh for components that can also render outside the workspace (plugin hosts in
  * exports or tests): null there instead of throwing like the hooks above.
  */

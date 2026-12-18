@@ -9,6 +9,9 @@ import WorkspaceConnectionStatus from '@/modules/project-workspace/WorkspaceConn
 import WorkspaceTabs from '@/modules/project-workspace/WorkspaceTabs';
 import WorkspaceTitle from '@/modules/project-workspace/WorkspaceTitle';
 
+// 🧭 PekChat: views open from the sidebar's session ⋯ menu; flip to true to bring the tab bar back
+const SHOW_HEADER_VIEW_TABS = false;
+
 type WorkspaceHeaderProps = {
   activeTab: AppTab;
   setActiveTab: Dispatch<SetStateAction<AppTab>>;
@@ -110,6 +113,10 @@ export default function WorkspaceHeader({
           <WorkspaceConnectionStatus />
         </div>
 
+        {/* 🧭 PekChat hides the Chat · Shell · Files · Source Control tab bar — those views
+            open from each session's ⋯ menu in the sidebar instead. Gated, not deleted, so
+            upstream edits here still merge. */}
+        {SHOW_HEADER_VIEW_TABS && (
         <div className="-mx-3 min-w-0 sm:mx-0 sm:flex-1">
           <div className="relative ml-auto w-fit max-w-full">
             {canScrollLeft && (
@@ -156,6 +163,7 @@ export default function WorkspaceHeader({
             )}
           </div>
         </div>
+        )}
       </div>
     </header>
   );

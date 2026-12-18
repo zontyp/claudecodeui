@@ -1070,7 +1070,10 @@ export function useProjectsState({
       clearSessionAttention(session.id);
       setSelectedSession(session);
 
-      if (activeTab === 'tasks' || activeTab === 'browser') {
+      // 💬 PekChat: no header tabs, so a plain click on a session always lands in its chat.
+      //    (Files / Shell / Source control open from the session's ⋯ menu, which switches
+      //    the view right after this select.) Upstream only reset from tasks/browser.
+      if (activeTab !== 'chat') {
         setActiveTab('chat');
       }
 

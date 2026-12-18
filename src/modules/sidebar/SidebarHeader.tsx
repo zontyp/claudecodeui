@@ -2,11 +2,18 @@ import { FolderPlus, Plus, RefreshCw, Search, X, PanelLeftClose } from 'lucide-r
 import type { TFunction } from 'i18next';
 
 import { Button, Input } from '@/shared/ui';
-import { CLOUDCLI_WORDMARK_FONT_FAMILY } from '@/shared/constants';
-import { IS_PLATFORM } from '@/shared/utils';
+import { IS_PLATFORM, cn } from '@/shared/utils';
 import type { SidebarSearchMode } from '@/shared/types';
-import GitHubStarBadge from '@/modules/sidebar/GitHubStarBadge';
 import SidebarModeTabs from '@/modules/sidebar/SidebarModeTabs';
+
+// 🧭 PekChat sidebar trims (flip to true to bring each back):
+//    the mode row now shows just "Projects | Conversations" (see SidebarModeTabs),
+//    no search box, and none of the brand row's three icons
+const SHOW_MODE_TABS = true;
+const SHOW_SEARCH_BOX = false;
+const SHOW_BRAND_ROW_ICONS = false;
+// just "Projects | Conversations" — no Running / Archive-only icons
+const PEKCHAT_MODES: SidebarSearchMode[] = ['projects', 'conversations'];
 
 const MOD_KEY =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
@@ -31,21 +38,24 @@ type SidebarHeaderProps = {
   t: TFunction;
 };
 
-/** Module-level, not a nested render function, so the wordmark is not remounted on every SidebarHeader render. */
-function LogoBlock({ t }: { t: TFunction }) {
+/**
+ * 🐦 PekChat brand: the Pekzho bird (same mark as the Pekzho web chat) + lowercase wordmark.
+ * Module-level, not a nested render function, so it is not remounted on every SidebarHeader render.
+ * `t` stays in the signature so upstream's call sites merge cleanly.
+ */
+function LogoBlock(_props: { t: TFunction }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-primary/90 shadow-sm">
-        <svg className="h-3.5 w-3.5 text-primary-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-        </svg>
-      </div>
-      <h1
-        className="truncate text-sm font-bold tracking-tight text-foreground"
-        style={{ fontFamily: CLOUDCLI_WORDMARK_FONT_FAMILY }}
-      >
-        {t('app.title')}
-      </h1>
+    <div className="pek-brand" title="pekzho">
+      <svg className="pek-brand-bird" viewBox="0 0 50 34" fill="none" aria-hidden="true">
+        {/* 🦅 face outline, 👁️ eye, 🔶 beak, 🦶 legs */}
+        <rect x="7" y="3" width="18" height="22" rx="5" fill="none" stroke="currentColor" strokeWidth="2.1" />
+        <circle cx="18.8" cy="11.6" r="2.75" fill="hsl(var(--background))" stroke="currentColor" strokeWidth="0.8" />
+        <circle cx="19.55" cy="11.4" r="1.3" fill="currentColor" />
+        <path d="M27,10.2 Q45.5,13.5 27,16.8 Z" fill="none" stroke="#f59e0b" strokeWidth="2.1" strokeLinejoin="round" strokeLinecap="round" />
+        <line x1="12.5" y1="24" x2="10.5" y2="31" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+        <line x1="20.5" y1="24" x2="20.5" y2="31" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+      <h1 className="pek-brand-word truncate">pekzho</h1>
     </div>
   );
 }
@@ -99,7 +109,9 @@ export default function SidebarHeader({
             <LogoBlock t={t} />
           )}
 
-          <div className="flex flex-shrink-0 items-center gap-0.5">
+          {/* 🙈 PekChat drops refresh · new project · collapse from the brand row (collapse now
+              lives at the bottom, above Settings). Gated, not deleted, for upstream merges. */}
+          {SHOW_BRAND_ROW_ICONS && <div className="flex flex-shrink-0 items-center gap-0.5">
             <Button
               variant="ghost"
               size="sm"
@@ -132,22 +144,24 @@ export default function SidebarHeader({
             >
               <PanelLeftClose className="h-3.5 w-3.5" />
             </Button>
-          </div>
+          </div>}
         </div>
 
-        <GitHubStarBadge />
+        {/* ⭐ CloudCLI's GitHub-star badge removed: it called GitHub on every load and advertised upstream */}
 
         {/* Search bar */}
         {showSearchTools && (
           <div className="mt-2.5 space-y-2">
-            {/* Search mode toggle */}
-            <SidebarModeTabs
+            {/* Search mode toggle — 🙈 PekChat shows Projects only (no Conversations / Running / Archive) */}
+            {SHOW_MODE_TABS && <SidebarModeTabs
               searchMode={searchMode}
               onSearchModeChange={onSearchModeChange}
               runningSessionsCount={runningSessionsCount}
+              modes={PEKCHAT_MODES}
               t={t}
-            />
-            <div className="relative">
+            />}
+            {/* 🙈 PekChat hides the search box (Ctrl+K still searches everything) */}
+            <div className={cn('relative', !SHOW_SEARCH_BOX && 'hidden')}>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/50" />
               <Input
                 type="text"
@@ -220,13 +234,15 @@ export default function SidebarHeader({
         {/* Mobile search */}
         {showSearchTools && (
           <div className="mt-2.5 space-y-2">
-            <SidebarModeTabs
+            {SHOW_MODE_TABS && <SidebarModeTabs
               searchMode={searchMode}
               onSearchModeChange={onSearchModeChange}
               runningSessionsCount={runningSessionsCount}
+              modes={PEKCHAT_MODES}
               t={t}
-            />
-            <div className="relative">
+            />}
+            {/* 🙈 PekChat hides the search box (Ctrl+K still searches everything) */}
+            <div className={cn('relative', !SHOW_SEARCH_BOX && 'hidden')}>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
               <Input
                 type="text"

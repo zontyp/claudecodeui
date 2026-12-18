@@ -16,6 +16,9 @@ import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
 import WorkspaceStateView from '@/modules/project-workspace/WorkspaceStateView';
 import WorkspaceErrorBoundary from '@/modules/project-workspace/WorkspaceErrorBoundary';
 
+// 🧭 PekChat: hide the session-name bar on desktop; flip to true to bring it back
+const SHOW_SESSION_HEADER_ON_DESKTOP = false;
+
 type WorkspaceMainProps = {
   selectedProject: Project | null;
   selectedSession: ProjectSession | null;
@@ -149,7 +152,10 @@ function WorkspaceMain({
 
   return (
     <div className="flex h-full flex-col">
-      <WorkspaceHeader
+      {/* 🧭 PekChat: no session-name bar on desktop — the chat takes the full height and the
+          model · session · project line sits under the chat box instead. Phones keep the
+          bar: it carries the ☰ button that opens the sidebar. */}
+      {(isMobile || SHOW_SESSION_HEADER_ON_DESKTOP) && <WorkspaceHeader
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         selectedProject={selectedProject}
@@ -159,7 +165,7 @@ function WorkspaceMain({
         isMobile={isMobile}
         onMenuClick={onMenuClick}
         onRenameSession={onRenameSession}
-      />
+      />}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className={`flex min-h-0 min-w-[200px] flex-col overflow-hidden ${editorExpanded ? 'hidden' : ''} flex-1`}>

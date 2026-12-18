@@ -21,6 +21,10 @@ import QuickSettingsHandle from '@/modules/quick-settings-panel/QuickSettingsHan
 import QuickSettingsPanelHeader from '@/modules/quick-settings-panel/QuickSettingsPanelHeader';
 import QuickSettingsTabs from '@/modules/quick-settings-panel/QuickSettingsTabs';
 
+// 🧭 PekChat: the sidebar fires this (via toggleQuickSettings) instead of the edge handle
+export const QUICK_SETTINGS_TOGGLE_EVENT = 'pekchat:toggle-quick-settings';
+const SHOW_EDGE_HANDLE = false;
+
 type QuickSettingsPanelViewProps = {
   selectedProject: Project | null;
   // Receives a command picked on the Commands tab; the caller decides where
@@ -164,16 +168,23 @@ function QuickSettingsPanelView({ selectedProject, onInsertCommand }: QuickSetti
     </div>
   );
 
+  // 🧭 PekChat: the panel opens from the sidebar's "Quick settings" row, which fires this event
+  useEffect(() => {
+    window.addEventListener(QUICK_SETTINGS_TOGGLE_EVENT, toggle);
+    return () => window.removeEventListener(QUICK_SETTINGS_TOGGLE_EVENT, toggle);
+  }, [toggle]);
+
   return (
     <>
-      <QuickSettingsHandle
+      {/* 🙈 PekChat hides the floating tab on the right edge (gated, not deleted, for upstream merges) */}
+      {SHOW_EDGE_HANDLE && <QuickSettingsHandle
         isOpen={isOpen}
         isDragging={isDragging}
         style={handleStyle}
         onClick={handleToggleFromHandle}
         onMouseDown={startDrag}
         onTouchStart={startDrag}
-      />
+      />}
 
       {/* Docked: a layout column while open, gone while collapsed via the handle (the pin is kept). */}
       {isPinned ? (

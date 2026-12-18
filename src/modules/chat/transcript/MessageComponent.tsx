@@ -18,6 +18,11 @@ import { useIsExportingTranscript } from '@/modules/chat/context/TranscriptRende
 import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
 import { useDismissSideQuestion } from '@/modules/chat/hooks/useSideQuestions';
 
+// 🙈 PekChat: no "Copy as text / Copy as markdown" under each message; flip to true to bring it back
+const SHOW_MESSAGE_COPY = false;
+// 🙈 PekChat: no "Claude" header above each reply; flip to true to bring it back
+const SHOW_ASSISTANT_NAME = false;
+
 type MessageComponentProps = {
   message: ChatMessage;
   prevMessage: ChatMessage | null;
@@ -172,7 +177,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
             <div className="mt-1.5 flex justify-end">
               <div
                 dir="auto"
-                className="max-w-[85%] break-words rounded-2xl rounded-br-md border border-border bg-muted px-3 py-2 font-serif text-sm text-foreground shadow-sm dark:bg-gray-800"
+                className="pek-user-bubble max-w-[85%] break-words rounded-2xl rounded-br-md border border-border bg-muted px-3 py-2 font-serif text-sm text-foreground shadow-sm dark:bg-gray-800"
               >
                 <Markdown breaks className="prose prose-sm max-w-none font-serif dark:prose-invert">
                   {message.content}
@@ -205,7 +210,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               <ChatMessageFiles files={message.files} />
             )}
             {userCopyContent.trim().length > 0 || (!message.images?.length && !message.files?.length) ? (
-              <div className="group max-w-full rounded-2xl rounded-br-md border border-border/60 bg-muted/60 px-3 py-2 text-foreground shadow-sm dark:bg-gray-800/60 sm:px-4">
+              <div className="pek-user-bubble group max-w-full rounded-2xl rounded-br-md border border-border/60 bg-muted/60 px-3 py-2 text-foreground shadow-sm dark:bg-gray-800/60 sm:px-4">
                 <div dir="auto" className="break-words font-serif text-sm">
                   <Markdown
                     breaks
@@ -238,7 +243,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                       <GitBranchIcon className="h-3.5 w-3.5" />
                     </button>
                   )}
-                  {shouldShowUserCopyControl && (
+                  {SHOW_MESSAGE_COPY && shouldShowUserCopyControl && (
                     <MessageCopyControl content={userCopyContent} messageType="user" />
                   )}
                   <span>{formattedTime}</span>
@@ -307,7 +312,8 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
       ) : (
         /* Claude/Error/Tool messages on the left */
         <div className="w-full">
-          {!isGrouped && (
+          {/* 🙈 PekChat: no "Claude" logo + name above every reply (errors and tool rows keep theirs) */}
+          {!isGrouped && (SHOW_ASSISTANT_NAME || message.type === 'error' || message.type === 'tool') && (
             <div className="mb-2 flex items-center space-x-3">
               {message.type === 'error' ? (
                 <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-red-600 text-sm text-white">
@@ -435,7 +441,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                   <Markdown className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
                     {message.content}
                   </Markdown>
-                  {!isExporting && (
+                  {SHOW_MESSAGE_COPY && !isExporting && (
                     <div className="mt-3 flex items-center text-[11px]">
                       <MessageCopyControl content={String(message.content || '')} messageType="assistant" />
                     </div>
@@ -515,7 +521,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
 
             {(shouldShowAssistantCopyControl || !isGrouped) && (
               <div className="mt-1 flex w-full items-center gap-2 text-[11px] text-gray-400 dark:text-gray-500">
-                {shouldShowAssistantCopyControl && (
+                {SHOW_MESSAGE_COPY && shouldShowAssistantCopyControl && (
                   <MessageCopyControl content={assistantCopyContent} messageType="assistant" />
                 )}
                 {shouldShowAssistantCopyControl && (

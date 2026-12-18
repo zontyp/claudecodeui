@@ -15,7 +15,10 @@ import { EraserIcon, PaperclipIcon, MessageSquareIcon, XIcon, Loader2, PencilIco
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
 import { MCP_ELICITATION_TOOL_NAME } from '@/shared/constants';
-import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
+import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption,LLMProvider } from '@/shared/types';
+
+// 🙈 PekChat: hide the number badge on the commands button; flip to true to bring it back
+const SHOW_COMMAND_COUNT = false;
 import {
   PromptInput,
   PromptInputHeader,
@@ -73,6 +76,8 @@ type ChatComposerProps = {
   model: string;
   availableModelOptions: ProviderModelOption[];
   onSelectModel: (model: string) => void;
+  /** 🏷️ PekChat: what this chat IS, shown under the box in place of the "Enter to send" hint. */
+  contextLine?: { provider: LLMProvider; sessionTitle: string; projectName: string };
   modelsLoading: boolean;
   tokenBudget: Record<string, unknown> | null;
   onShowTokenUsage: () => void;
@@ -163,6 +168,7 @@ export default function ChatComposer({
   model,
   availableModelOptions,
   onSelectModel,
+  contextLine,
   modelsLoading,
   tokenBudget,
   onClearContext,
@@ -489,6 +495,8 @@ export default function ChatComposer({
               onBlur={() => onInputFocusChange?.(false)}
               onInput={onTextareaInput}
               placeholder={placeholder}
+              // 📏 PekChat: start one line tall (~20% shorter box); it still grows as you type
+              rows={1}
             />
         </PromptInputBody>
 
@@ -526,7 +534,8 @@ export default function ChatComposer({
               className="relative"
             >
               <MessageSquareIcon />
-              {slashCommandsCount > 0 && (
+              {/* 🙈 PekChat: no blue count bubble on "show all commands" */}
+              {SHOW_COMMAND_COUNT && slashCommandsCount > 0 && (
                 <span
                   className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground"
                 >
@@ -633,11 +642,20 @@ export default function ChatComposer({
           </div>
 
           <div
-            className={`order-last hidden basis-full px-2 text-center text-xs leading-4 text-muted-foreground/50 transition-opacity duration-200 lg:block ${
-              input.trim() && !canQueueDraft ? 'opacity-0' : 'opacity-100'
+            className={`order-last hidden basis-full px-2 text-center text-xs leading-4 text-muted-foreground/50 transition-opacity duration-200 md:block ${
+              input.trim() && !canQueueDraft && !contextLine ? 'opacity-0' : 'opacity-100'
             }`}
           >
-            {submitHint}
+            {/* 🏷️ PekChat: which session + project this box talks to — replaces the keyboard
+                hint while idle (a queue hint mid-turn still shows, it matters then). The model
+                is already on its own button, so it isn't repeated here. */}
+            {contextLine && !canQueueDraft ? (
+              <span className="pek-composer-context inline-flex max-w-full items-center justify-center gap-1.5 truncate text-muted-foreground">
+                <span className="truncate" title={contextLine.sessionTitle}>{contextLine.sessionTitle}</span>
+                <span aria-hidden="true">·</span>
+                <span className="truncate" title={contextLine.projectName}>{contextLine.projectName}</span>
+              </span>
+            ) : submitHint}
           </div>
         </PromptInputFooter>
       </PromptInput>

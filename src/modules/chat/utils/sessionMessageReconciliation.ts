@@ -1,7 +1,11 @@
 import type { NormalizedMessage } from '@/shared/types';
 
 const LOCAL_USER_DEDUPE_WINDOW_MS = 5 * 60 * 1000;
-const LOCAL_USER_DEDUPE_CLOCK_SKEW_MS = 10_000;
+// ⏱️ How far the machine's clock may lag the browser's and still match a sent message
+//    to its saved copy. Was 10 s; a Pekzho VM measured ~23 s slow (2026-12-18), so every
+//    "hi" showed twice — once from the transcript, once as a leftover echo at the bottom.
+//    Two minutes covers real-world unsynced clocks; matching stays one-to-one + closest-in-time.
+const LOCAL_USER_DEDUPE_CLOCK_SKEW_MS = 2 * 60 * 1000;
 const LOCAL_ATTACHMENT_ONLY_DEDUPE_WINDOW_MS = 30_000;
 
 type UserTurnFingerprint = {

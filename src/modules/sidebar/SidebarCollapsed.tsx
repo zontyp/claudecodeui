@@ -1,5 +1,10 @@
-import { Settings, Sparkles, PanelLeftOpen, Bug, AlertTriangle } from 'lucide-react';
+import { Settings, Sparkles, PanelLeftOpen, Bug, AlertTriangle, SlidersHorizontal } from 'lucide-react';
 import type { TFunction } from 'i18next';
+
+import { toggleQuickSettings } from '@/modules/quick-settings-panel';
+
+// 🙈 PekChat: no Report Issue / Discord on the collapsed rail either
+const SHOW_UPSTREAM_COMMUNITY_LINKS = false;
 
 const DISCORD_INVITE_URL = 'https://discord.gg/buxwujPNRE';
 const GITHUB_ISSUES_URL = 'https://github.com/siteboon/claudecodeui/issues/new';
@@ -31,8 +36,13 @@ export default function SidebarCollapsed({
   t,
 }: SidebarCollapsedProps) {
   return (
-    <div className="flex h-full w-12 flex-col items-center gap-1 bg-background/80 py-3 backdrop-blur-sm">
-      {/* Expand button with brand logo */}
+    // 📐 pb-1 (not py-3's 12px) so "expand" sits at exactly the height of the open sidebar's "collapse"
+    <div className="pek-sidebar flex h-full w-12 flex-col items-center gap-1 bg-background/80 pb-1 pt-3 backdrop-blur-sm">
+      {/* ⬇️ PekChat: everything sits at the BOTTOM of the rail, so "expand" lands on the same
+          spot as the expanded sidebar's "collapse" button (just above Settings) */}
+      <div className="mt-auto" />
+
+      {/* Expand button */}
       <button
         onClick={onExpand}
         className="group flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-accent/80"
@@ -41,8 +51,6 @@ export default function SidebarCollapsed({
       >
         <PanelLeftOpen className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
       </button>
-
-      <div className="nav-divider my-1 w-6" />
 
       {/* Settings */}
       <button
@@ -54,6 +62,18 @@ export default function SidebarCollapsed({
         <Settings className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
       </button>
 
+      {/* ⚡ PekChat: Quick settings, mirroring the expanded footer */}
+      <button
+        onClick={toggleQuickSettings}
+        className="group flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-accent/80"
+        aria-label="Quick settings"
+        title="Quick settings"
+      >
+        <SlidersHorizontal className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
+      </button>
+
+      {/* 🙈 PekChat hides upstream's Report Issue + Discord (gated, not deleted, for upstream merges) */}
+      {SHOW_UPSTREAM_COMMUNITY_LINKS && (<>
       {/* Report Issue */}
       <a
         href={GITHUB_ISSUES_URL}
@@ -77,6 +97,7 @@ export default function SidebarCollapsed({
       >
         <DiscordIcon className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
       </a>
+      </>)}
 
       {/* Restart-required indicator */}
       {restartRequired && (

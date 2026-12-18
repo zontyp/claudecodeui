@@ -22,6 +22,9 @@ import ChatExportMenu from '@/modules/chat/transcript/ChatExportMenu';
 import { BackgroundTasksStrip } from '@/modules/chat/transcript/BackgroundTasksStrip';
 import QuoteSelectionMenu from '@/modules/chat/transcript/QuoteSelectionMenu';
 
+// 🙈 PekChat: no download button over the chat; flip to true to bring it back
+const SHOW_EXPORT_BUTTON = false;
+
 /**
  * How many of the newest rows mount with real content on the first commit,
  * before the lazy-row observer has had a chance to report what is actually
@@ -218,7 +221,9 @@ function ChatMessagesPane({
               onLoadAll={loadAllMessages}
             />
           </div>
-          <div className="pointer-events-auto">
+          {/* 🙈 PekChat hides the transcript download (export) button. Gated, not deleted,
+              so upstream edits still merge. */}
+          {SHOW_EXPORT_BUTTON && <div className="pointer-events-auto">
             <ChatExportMenu
               messages={chatMessages}
               sessionTitle={selectedSession?.summary || selectedSession?.title}
@@ -227,7 +232,7 @@ function ChatMessagesPane({
               createDiff={createDiff}
               onLoadFullTranscript={onLoadFullTranscript}
             />
-          </div>
+          </div>}
         </div>
       )}
       <div className="mx-auto w-full chat-content-width space-y-3 px-2 sm:space-y-4 sm:px-4">
