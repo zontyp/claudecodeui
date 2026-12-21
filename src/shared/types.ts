@@ -1794,7 +1794,10 @@ export type ArchivedSessionListItem = {
 export type RecentConversationListItem = Pick<
   ArchivedSessionListItem,
   'sessionId' | 'provider' | 'projectId' | 'projectDisplayName' | 'sessionTitle' | 'lastActivity'
->;
+> & {
+  /** The machine the conversation lives on, set by a hub that lists more than one server. */
+  nodeName?: string;
+};
 
 /** Pin summaries include canonical ancestry so Projects can attach forks outside the loaded page. */
 export type PinnedConversationListItem = RecentConversationListItem & Pick<ProjectSession, 'forkedFromSessionId' | 'forkAncestors'>;

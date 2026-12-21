@@ -37,7 +37,9 @@ describe('useProviderAuthStatus subscription override', () => {
       await result.current.checkProviderAuthStatus('claude');
     });
 
+    // `installed` rides along since the pi provider merge (the hook keeps what the server reports).
     expect(result.current.providerAuthStatus.claude).toEqual({
+      installed: true,
       authenticated: true,
       email: 'API Key Auth',
       method: 'api_key',
@@ -62,6 +64,7 @@ describe('useProviderAuthStatus subscription override', () => {
     });
 
     expect(result.current.providerAuthStatus.claude).toEqual({
+      installed: true,
       authenticated: true,
       email: 'someone@example.com',
       method: 'credentials_file',

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { access } from 'node:fs/promises';
 
-import { scanStateDb, sessionsDb } from '@/modules/database/index.js';
+import { appConfigDb, scanStateDb, sessionsDb } from '@/modules/database/index.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import type { LLMProvider } from '@/shared/types.js';
 
@@ -73,6 +73,15 @@ const pruneOrphanedSessions = async (): Promise<number> => {
  */
 let inFlightSynchronization: Promise<SessionSynchronizeResult> | null = null;
 
+/** app_config key recording that a provider's transcripts have been scanned in full once. */
+const fullScanKey = (provider: LLMProvider): string => `sessions_full_scan_done:${provider}`;
+const hasHadFullScan = (provider: LLMProvider): boolean => appConfigDb.get(fullScanKey(provider)) === '1';
+const markFullScanDone = (provider: LLMProvider): void => {
+  if (!hasHadFullScan(provider)) {
+    appConfigDb.set(fullScanKey(provider), '1');
+  }
+};
+
 /**
  * Runs all provider synchronizers and updates scan_state.last_scanned_at.
  */
@@ -88,16 +97,23 @@ async function runSessionSynchronization(): Promise<SessionSynchronizeResult> {
   };
   const failures: string[] = [];
 
+  // The cursor is shared by every provider, so a provider added to an existing
+  // install (pi, arriving after Claude was already indexed) would only ever see
+  // transcripts changed since then. Each provider therefore gets one full scan
+  // the first time it runs, remembered per provider in app_config.
   const results = await Promise.allSettled(
     providerRegistry.listProviders().map(async (provider) => ({
       provider: provider.id,
-      processed: await provider.sessionSynchronizer.synchronize(lastScanAt ?? undefined),
+      processed: await provider.sessionSynchronizer.synchronize(
+        lastScanAt && hasHadFullScan(provider.id) ? lastScanAt : undefined,
+      ),
     }))
   );
 
   for (const result of results) {
     if (result.status === 'fulfilled') {
       processedByProvider[result.value.provider] = result.value.processed;
+      markFullScanDone(result.value.provider);
       continue;
     }
 

@@ -7,7 +7,7 @@ import { createNodeChatMux } from './services/node-chat-mux.service.js';
 import { HUB_REQUEST_HEADER } from './services/node-client.service.js';
 import { createNodeOwnershipRegistry } from './services/node-ownership.service.js';
 import { type ConfiguredNode, loadConfiguredNodes } from './services/nodes-config.service.js';
-import { fetchRemoteProjects, fetchRemoteRunningSessions } from './services/remote-projects.service.js';
+import { fetchRemoteProjects, fetchRemoteRecentConversations, fetchRemoteRunningSessions } from './services/remote-projects.service.js';
 import { createTailnetPeerDirectory, readTailscaleStatus } from './services/tailnet-peers.service.js';
 
 // createNodeProxyMiddleware: used by the server entrypoint to forward requests for other servers' projects and sessions.
@@ -17,6 +17,10 @@ export { createNodeProxyMiddleware } from './node-proxy.middleware.js';
 const REMOTE_PROJECT_LIST_TIMEOUT_MS = 5_000;
 // The sidebar polls running sessions every few seconds, so a slow server is skipped sooner.
 const REMOTE_RUNNING_SESSIONS_TIMEOUT_MS = 2_000;
+// The Conversations list loads on open and on scroll, like the project list.
+const REMOTE_RECENT_CONVERSATIONS_TIMEOUT_MS = 5_000;
+// The most a server hands out in one recent-conversations page (its `limit` cap).
+const REMOTE_RECENT_CONVERSATIONS_MAX_LIMIT = 100;
 // How long a forwarded request waits for the other server to start answering.
 export const NODE_PROXY_HEADERS_TIMEOUT_MS = 30_000;
 // How often the tailnet is re-read for servers that joined or left.
@@ -116,7 +120,25 @@ export async function appendRemoteProjects<LocalProject>(
     ownership: nodeOwnership,
     timeoutMs: REMOTE_PROJECT_LIST_TIMEOUT_MS,
   });
-  return [...localProjects, ...remoteProjects];
+  return [...withLocalMachineName(localProjects), ...remoteProjects];
+}
+
+/**
+ * Returns this machine's own name for labels: its tailnet name, else
+ * CLOUDCLI_NODE_NAME, else '' (no label).
+ */
+function localMachineName(): string {
+  return tailnetDirectory?.selfName() || process.env.CLOUDCLI_NODE_NAME?.trim() || '';
+}
+
+/**
+ * Labels this hub's own projects or conversations with its machine name, so
+ * that once other servers are listed every row says where it lives. Only the
+ * name is set, never `nodeId`: the client routes by `nodeId`, and these stay local.
+ */
+function withLocalMachineName<Item>(items: Item[]): Array<Item | (Item & { nodeName: string })> {
+  const nodeName = localMachineName();
+  return nodeName ? items.map((item) => ({ ...item, nodeName })) : items;
 }
 
 /**
@@ -140,6 +162,67 @@ export async function appendRemoteRunningSessions<LocalRunningSession>(
     timeoutMs: REMOTE_RUNNING_SESSIONS_TIMEOUT_MS,
   });
   return [...localRunningSessions, ...remoteRunningSessions];
+}
+
+/** One page of the Conversations list, as GET /api/providers/sessions/recent answers it. */
+type RecentConversationsPage<Conversation> = {
+  conversations: Conversation[];
+  total: number;
+  hasMore: boolean;
+};
+
+/**
+ * Returns one page of the Conversations list across every server, used by
+ * GET /api/providers/sessions/recent: the hub's own conversations and each
+ * other server's newest ones, merged newest first, then cut to the page.
+ *
+ * Each server is asked for its first `offset + limit` conversations (at most
+ * the 100 a server hands out per page), so pages are exact for the first 100
+ * conversations of every server; deeper pages may leave out another server's
+ * older conversations. Returns the local page unchanged when no servers are
+ * configured, or when the request itself comes from another hub.
+ */
+export async function mergeRemoteRecentConversations<Conversation extends { lastActivity?: unknown }>(
+  readLocalPage: (limit: number, offset: number) => RecentConversationsPage<Conversation>,
+  req: Request,
+  limit: number,
+  offset: number,
+): Promise<RecentConversationsPage<Conversation | Record<string, unknown>>> {
+  const nodes = listNodes();
+  if (nodes.length === 0 || req.get(HUB_REQUEST_HEADER)) {
+    return readLocalPage(limit, offset);
+  }
+
+  const window = offset + limit;
+  const localWindow = readLocalPage(window, 0);
+  const remote = await fetchRemoteRecentConversations({
+    nodes,
+    ownership: nodeOwnership,
+    timeoutMs: REMOTE_RECENT_CONVERSATIONS_TIMEOUT_MS,
+    limit: Math.min(window, REMOTE_RECENT_CONVERSATIONS_MAX_LIMIT),
+  });
+
+  const merged = [...withLocalMachineName(localWindow.conversations), ...remote.conversations]
+    .sort((left, right) => readActivityTime(right.lastActivity) - readActivityTime(left.lastActivity));
+  const conversations = merged.slice(offset, offset + limit);
+  const total = localWindow.total + remote.total;
+  return { conversations, total, hasMore: offset + conversations.length < total };
+}
+
+/**
+ * Returns a conversation's last activity as epoch milliseconds, 0 when unknown.
+ * Session rows store UTC as "YYYY-MM-DD HH:MM:SS" with no zone, which Date
+ * would read as local time, so that shape is read as UTC explicitly.
+ */
+function readActivityTime(lastActivity: unknown): number {
+  if (typeof lastActivity !== 'string' || !lastActivity) {
+    return 0;
+  }
+  const isoTimestamp = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(lastActivity)
+    ? `${lastActivity.replace(' ', 'T')}Z`
+    : lastActivity;
+  const time = Date.parse(isoTimestamp);
+  return Number.isFinite(time) ? time : 0;
 }
 
 /**

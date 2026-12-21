@@ -1,3 +1,7 @@
+import { readFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
 import type { IProviderModels } from '@/shared/interfaces.js';
 import type {
   ProviderCurrentActiveModel,
@@ -38,16 +42,74 @@ export const PI_PREDEFINED_MODELS: ProviderModelsDefinition = {
   DEFAULT: 'anthropic/claude-sonnet-4',
 };
 
-/** Provider registry model adapter for pi predefined models. */
+type PiConfiguredModel = { id?: unknown; name?: unknown };
+type PiModelsFile = { providers?: Record<string, { models?: PiConfiguredModel[] }> };
+type PiSettingsFile = { defaultProvider?: unknown; defaultModel?: unknown };
+
+/** pi's own config folder: `PI_CODING_AGENT_DIR` when set, else `~/.pi/agent`. */
+const defaultPiAgentDir = (): string => process.env.PI_CODING_AGENT_DIR || path.join(os.homedir(), '.pi', 'agent');
+
+const readJsonFile = async <T>(filePath: string): Promise<T | undefined> => {
+  try {
+    return JSON.parse(await readFile(filePath, 'utf8')) as T;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Builds the model catalog from the custom providers in pi's own `models.json`
+ * (for example a gateway provider whose models are the only ones its key can
+ * reach), each as `<provider>/<model id>` — the form `pi --model` accepts, even
+ * when the model id itself contains a slash. The default is pi's own
+ * `defaultProvider`/`defaultModel` from `settings.json` when it is listed, else
+ * the first model. Returns undefined when no custom models are configured, so
+ * the caller falls back to the curated catalog.
+ */
+export async function readConfiguredPiModels(agentDir: string): Promise<ProviderModelsDefinition | undefined> {
+  const modelsFile = await readJsonFile<PiModelsFile>(path.join(agentDir, 'models.json'));
+  const options: ProviderModelsDefinition['OPTIONS'] = [];
+  for (const [providerId, provider] of Object.entries(modelsFile?.providers ?? {})) {
+    for (const model of provider?.models ?? []) {
+      if (typeof model?.id !== 'string' || !model.id) {
+        continue;
+      }
+      options.push({
+        value: `${providerId}/${model.id}`,
+        label: typeof model.name === 'string' && model.name ? model.name : model.id,
+        description: providerId,
+        effort: { values: [] },
+      });
+    }
+  }
+  if (options.length === 0) {
+    return undefined;
+  }
+
+  const settings = await readJsonFile<PiSettingsFile>(path.join(agentDir, 'settings.json'));
+  const settingsDefault = typeof settings?.defaultProvider === 'string' && typeof settings?.defaultModel === 'string'
+    ? `${settings.defaultProvider}/${settings.defaultModel}`
+    : undefined;
+  const DEFAULT = options.some((option) => option.value === settingsDefault) ? settingsDefault! : options[0].value;
+  return { OPTIONS: options, DEFAULT };
+}
+
+/**
+ * Provider registry model adapter for pi: the models pi itself is configured
+ * with on this machine (`models.json`), or the curated catalog when it has none.
+ * The config is read on every request, so edits to it show without a restart.
+ */
 export class PiProviderModels implements IProviderModels {
+  constructor(private readonly options: { agentDir?: string } = {}) {}
+
   async getSupportedModels(): Promise<ProviderModelsDefinition> {
-    return PI_PREDEFINED_MODELS;
+    return (await readConfiguredPiModels(this.options.agentDir ?? defaultPiAgentDir())) ?? PI_PREDEFINED_MODELS;
   }
 
   async getCurrentActiveModel(_sessionId?: string): Promise<ProviderCurrentActiveModel> {
     // Phase 1: pi's per-session model lives in the JSONL transcript, which the
-    // sessions facet already surfaces; the registry keeps answering with the
-    // curated default instead of reading runtime state.
-    return buildDefaultProviderCurrentActiveModel(PI_PREDEFINED_MODELS);
+    // sessions facet already surfaces; the registry answers with the catalog's
+    // default instead of reading runtime state.
+    return buildDefaultProviderCurrentActiveModel(await this.getSupportedModels());
   }
 }

@@ -238,7 +238,9 @@ test('the pi catalog keeps the frontend default and declares effort for every mo
 });
 
 test('the pi models facet serves the curated catalog and its default', async () => {
-  const models = new PiProviderModels();
+  // A pi config folder with no models.json → the curated catalog.
+  const emptyAgentDir = await mkdtemp(path.join(os.tmpdir(), 'pi-agent-empty-'));
+  const models = new PiProviderModels({ agentDir: emptyAgentDir });
 
   assert.deepEqual(await models.getSupportedModels(), PI_PREDEFINED_MODELS);
   // No model recorded anywhere yet → the catalog default, marked as a fallback
@@ -253,6 +255,44 @@ test('the pi models facet serves the curated catalog and its default', async () 
     model: PI_PREDEFINED_MODELS.DEFAULT,
     isFallback: true,
   });
+  await rm(emptyAgentDir, { recursive: true, force: true });
+});
+
+test('the pi models facet serves the models pi is configured with, and pi\'s own default', async () => {
+  const agentDir = await mkdtemp(path.join(os.tmpdir(), 'pi-agent-'));
+  try {
+    // The shape a gateway provider writes: model ids may carry their own slash.
+    await writeFile(path.join(agentDir, 'models.json'), JSON.stringify({
+      providers: {
+        pekzho: {
+          baseUrl: 'https://gateway.example/v1',
+          apiKey: 'never-read-here',
+          models: [
+            { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol (Pekzho)' },
+            { id: 'deepseek/deepseek-v4-flash', name: 'DeepSeek V4 Flash (Pekzho)' },
+            { id: 'inkling/inkling-pi' },
+          ],
+        },
+      },
+    }));
+    await writeFile(path.join(agentDir, 'settings.json'), JSON.stringify({ defaultProvider: 'pekzho', defaultModel: 'deepseek/deepseek-v4-flash' }));
+
+    const models = new PiProviderModels({ agentDir });
+    const catalog = await models.getSupportedModels();
+    assert.deepEqual(catalog.OPTIONS.map((option) => [option.value, option.label, option.description]), [
+      ['pekzho/gpt-6.1-sol', 'GPT-6.1 Sol (Pekzho)', 'pekzho'],
+      ['pekzho/deepseek/deepseek-v4-flash', 'DeepSeek V4 Flash (Pekzho)', 'pekzho'],
+      ['pekzho/inkling/inkling-pi', 'inkling/inkling-pi', 'pekzho'],
+    ]);
+    assert.equal(catalog.DEFAULT, 'pekzho/deepseek/deepseek-v4-flash');
+    assert.deepEqual(await models.getCurrentActiveModel(), { model: 'pekzho/deepseek/deepseek-v4-flash', isFallback: true });
+
+    // A settings default that isn't configured falls back to the first model.
+    await writeFile(path.join(agentDir, 'settings.json'), JSON.stringify({ defaultProvider: 'anthropic', defaultModel: 'claude-sonnet-4' }));
+    assert.equal((await models.getSupportedModels()).DEFAULT, 'pekzho/gpt-6.1-sol');
+  } finally {
+    await rm(agentDir, { recursive: true, force: true });
+  }
 });
 
 // ---------------------------------------------------------------------------

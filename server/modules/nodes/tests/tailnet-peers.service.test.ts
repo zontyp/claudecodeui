@@ -26,6 +26,8 @@ test('an online tagged peer becomes a node reached over its Tailscale IPv4, with
   assert.deepEqual(snapshot.nodes, [
     { id: 'office-box', name: 'office-box', url: 'http://100.64.0.7:3001', jwtSecret: null, userId: 1 },
   ]);
+  // This machine names itself the same way, so the hub can label its own projects.
+  assert.equal(snapshot.selfName, 'pekzho-vm');
 });
 
 test('untagged, offline, unnamed and duplicate peers are not shown', () => {
@@ -56,7 +58,7 @@ test('every address of every tagged peer is trusted, even while offline; untagge
 });
 
 test('a missing or empty status means no nodes and nothing trusted', () => {
-  assert.deepEqual(parseTailscaleStatus(undefined, options), { nodes: [], trustedAddresses: new Set() });
+  assert.deepEqual(parseTailscaleStatus(undefined, options), { nodes: [], trustedAddresses: new Set(), selfName: '' });
   assert.deepEqual(parseTailscaleStatus({ Peer: null }, options).nodes, []);
 });
 

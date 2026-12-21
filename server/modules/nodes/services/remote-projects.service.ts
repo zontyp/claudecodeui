@@ -78,6 +78,58 @@ export async function fetchRemoteRunningSessions(options: FetchRemoteProjectsOpt
   return sessionListsByNode.flat();
 }
 
+/** A recent conversation on another server, tagged with the server it lives on. */
+export type RemoteRecentConversation = Record<string, unknown> & {
+  sessionId: string;
+  nodeId: string;
+  nodeName: string;
+};
+
+/** Every other server's newest conversations, and how many each has in total. */
+export type RemoteRecentConversations = {
+  conversations: RemoteRecentConversation[];
+  total: number;
+};
+
+/**
+ * Asks every node for its newest `limit` conversations at the same time and
+ * returns them tagged with `nodeId` and `nodeName`, plus the sum of every
+ * node's total, recording each session id in the ownership registry so a
+ * click on one is forwarded to its server. Unreachable nodes are left out.
+ */
+export async function fetchRemoteRecentConversations(
+  options: FetchRemoteProjectsOptions & { limit: number },
+): Promise<RemoteRecentConversations> {
+  const pagesByNode = await Promise.all(options.nodes.map(async (node) => {
+    const recentResponse = await fetchJsonFromNode(
+      node,
+      `/api/providers/sessions/recent?limit=${options.limit}&offset=0`,
+      'recent conversations',
+      options.timeoutMs,
+    );
+    const page = (recentResponse as { data?: { conversations?: unknown; total?: unknown } } | undefined)?.data;
+    if (!Array.isArray(page?.conversations)) {
+      return { conversations: [], total: 0 };
+    }
+
+    const remoteConversations: RemoteRecentConversation[] = [];
+    for (const conversation of page.conversations as Array<Record<string, unknown>>) {
+      if (typeof conversation?.sessionId !== 'string') {
+        continue;
+      }
+      options.ownership.recordSessions(node.id, [{ id: conversation.sessionId }]);
+      remoteConversations.push({ ...conversation, sessionId: conversation.sessionId, nodeId: node.id, nodeName: node.name });
+    }
+    const total = typeof page.total === 'number' ? page.total : remoteConversations.length;
+    return { conversations: remoteConversations, total };
+  }));
+
+  return {
+    conversations: pagesByNode.flatMap((page) => page.conversations),
+    total: pagesByNode.reduce((sum, page) => sum + page.total, 0),
+  };
+}
+
 /**
  * Returns one node's parsed JSON answer to a GET, or undefined (after logging
  * why) when the node is unreachable, answers with an error status, or has not

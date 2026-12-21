@@ -247,6 +247,15 @@ export default function SidebarRecentConversations({
                   </span>
                   <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
                     <span className="truncate">{conversation.projectDisplayName}</span>
+                    {/* Which machine the conversation lives on, once the hub lists more than one. */}
+                    {conversation.nodeName && (
+                      <span
+                        className="flex-shrink-0 rounded-full border border-border/60 bg-muted/40 px-1.5 text-[10px] leading-4 text-muted-foreground"
+                        title={conversation.nodeName}
+                      >
+                        {conversation.nodeName}
+                      </span>
+                    )}
                     {isProcessing ? (
                       <>
                         <span className="flex-shrink-0 text-muted-foreground/40">·</span>

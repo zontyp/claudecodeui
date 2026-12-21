@@ -11,7 +11,7 @@ import { providerSkillsService } from '@/modules/providers/services/skills.servi
 import { sessionConversationsSearchService } from '@/modules/providers/services/session-conversations-search.service.js';
 import { sideQuestionsService } from '@/modules/providers/services/side-questions.service.js';
 import { sessionsService } from '@/modules/providers/services/sessions.service.js';
-import { appendRemoteRunningSessions } from '@/modules/nodes/index.js';
+import { appendRemoteRunningSessions, mergeRemoteRecentConversations } from '@/modules/nodes/index.js';
 import type {
   CustomProviderModelEffort,
   CustomProviderModelInput,
@@ -997,7 +997,13 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const limit = parseBoundedIntegerQuery(req.query.limit, 'limit', 40, 1, 100);
     const offset = parseBoundedIntegerQuery(req.query.offset, 'offset', 0, 0);
-    const page = sessionsService.listRecentSessions(limit, offset);
+    // Other servers' conversations (a laptop on the tailnet) are merged in, newest first.
+    const page = await mergeRemoteRecentConversations(
+      (pageLimit, pageOffset) => sessionsService.listRecentSessions(pageLimit, pageOffset),
+      req,
+      limit,
+      offset,
+    );
     res.json(createApiSuccessResponse(page));
   }),
 );

@@ -23,6 +23,8 @@ export type TailnetSnapshot = {
   nodes: ConfiguredNode[];
   /** Every Tailscale address of every tagged peer, online or not, for the hub-request check. */
   trustedAddresses: Set<string>;
+  /** This machine's own name on the tailnet (same rule as a peer's id), or '' when unknown. */
+  selfName: string;
 };
 
 type TailnetSnapshotOptions = {
@@ -80,7 +82,7 @@ export function parseTailscaleStatus(rawStatus: unknown, options: TailnetSnapsho
     });
   }
 
-  return { nodes, trustedAddresses };
+  return { nodes, trustedAddresses, selfName: status.Self ? machineName(status.Self) : '' };
 }
 
 /** Returns a peer's id-safe name from its MagicDNS label or host name, or '' when it has none usable. */
@@ -107,6 +109,8 @@ export type TailnetPeerDirectory = {
   listNodes(): ConfiguredNode[];
   /** True when the address belongs to a tagged peer at the last refresh. */
   isTrustedAddress(remoteAddress: string | undefined): boolean;
+  /** This machine's own tailnet name at the last refresh, '' before the first read. */
+  selfName(): string;
   /** Reads the tailnet now. A failed read keeps the previous view. */
   refresh(): Promise<void>;
   /** Stops the periodic refresh. */
@@ -127,7 +131,7 @@ type TailnetPeerDirectoryOptions = TailnetSnapshotOptions & {
  * last read, because WebSocket handshakes are checked synchronously.
  */
 export function createTailnetPeerDirectory(options: TailnetPeerDirectoryOptions): TailnetPeerDirectory {
-  let snapshot: TailnetSnapshot = { nodes: [], trustedAddresses: new Set() };
+  let snapshot: TailnetSnapshot = { nodes: [], trustedAddresses: new Set(), selfName: '' };
   let lastFailure = '';
 
   const refresh = async (): Promise<void> => {
@@ -154,6 +158,7 @@ export function createTailnetPeerDirectory(options: TailnetPeerDirectoryOptions)
   return {
     listNodes: () => snapshot.nodes,
     isTrustedAddress: (remoteAddress) => snapshot.trustedAddresses.has(normalizeRemoteAddress(remoteAddress)),
+    selfName: () => snapshot.selfName,
     refresh,
     stop: () => {
       if (timer) {

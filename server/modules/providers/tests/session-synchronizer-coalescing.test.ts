@@ -134,3 +134,37 @@ test('a synchronizeSessions call after the shared scan settles starts a new scan
     }
   });
 });
+
+test('a provider added to an already-scanned install gets one full scan, then follows the shared cursor', async () => {
+  await withIsolatedDatabase(async () => {
+    const originalListProviders = providerRegistry.listProviders;
+    const sinceSeen: Record<string, Array<Date | undefined>> = { claude: [], pi: [] };
+    const fakeProvider = (id: string) => ({
+      id,
+      sessionSynchronizer: {
+        async synchronize(since?: Date) {
+          sinceSeen[id].push(since);
+          return 0;
+        },
+      },
+    }) as unknown as IProvider;
+
+    try {
+      // An existing install: only Claude, scanned once (full, nothing to resume from).
+      providerRegistry.listProviders = () => [fakeProvider('claude')];
+      await sessionSynchronizerService.synchronizeSessions();
+
+      // pi arrives with the next upgrade: it must not inherit Claude's cursor.
+      providerRegistry.listProviders = () => [fakeProvider('claude'), fakeProvider('pi')];
+      await sessionSynchronizerService.synchronizeSessions();
+      await sessionSynchronizerService.synchronizeSessions();
+
+      assert.equal(sinceSeen.claude[0], undefined);
+      assert.ok(sinceSeen.claude[1] instanceof Date, 'claude resumes from the cursor after its full scan');
+      assert.equal(sinceSeen.pi[0], undefined, 'pi gets a full scan the first time it runs');
+      assert.ok(sinceSeen.pi[1] instanceof Date, 'pi follows the shared cursor after that');
+    } finally {
+      providerRegistry.listProviders = originalListProviders;
+    }
+  });
+});

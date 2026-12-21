@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createNodeOwnershipRegistry } from '@/modules/nodes/services/node-ownership.service.js';
-import { fetchRemoteProjects, fetchRemoteRunningSessions } from '@/modules/nodes/services/remote-projects.service.js';
+import { fetchRemoteProjects, fetchRemoteRecentConversations, fetchRemoteRunningSessions } from '@/modules/nodes/services/remote-projects.service.js';
 
 import { createUnreachableNode, startFakeNodeServer } from './fake-node-server.js';
 
@@ -117,6 +117,47 @@ test('running sessions from every server are merged, tagged, and their ids are l
 
     assert.deepEqual(runningSessions, [{ sessionId: runningOnB, provider: 'claude', lastSeq: 3, nodeId: 'server-b' }]);
     assert.equal(ownership.findOwnerNodeId(runningOnB), 'server-b');
+  } finally {
+    await nodeB.close();
+  }
+});
+
+test('recent conversations from every server are merged, tagged, totalled, and their ids are learned', async () => {
+  const recentOnB = '77777777-7777-4777-8777-777777777777';
+  const requestedQueries: string[] = [];
+  const nodeB = await startFakeNodeServer({
+    id: 'server-b',
+    name: 'Server B',
+    routes: (app) => {
+      app.get('/api/providers/sessions/recent', (req, res) => {
+        requestedQueries.push(String(req.url));
+        res.json({
+          success: true,
+          data: {
+            conversations: [{ sessionId: recentOnB, provider: 'claude', sessionTitle: 'laptop chat', lastActivity: '2026-12-21 08:00:00' }],
+            total: 3,
+            hasMore: true,
+          },
+        });
+      });
+    },
+  });
+  const ownership = createNodeOwnershipRegistry();
+
+  try {
+    const remote = await fetchRemoteRecentConversations({
+      nodes: [nodeB.node, createUnreachableNode('server-down')],
+      ownership,
+      timeoutMs: 1_000,
+      limit: 40,
+    });
+
+    assert.deepEqual(remote.conversations.map((conversation) => [conversation.sessionId, conversation.nodeId, conversation.nodeName]), [
+      [recentOnB, 'server-b', 'Server B'],
+    ]);
+    assert.equal(remote.total, 3);
+    assert.deepEqual(requestedQueries, ['/api/providers/sessions/recent?limit=40&offset=0']);
+    assert.equal(ownership.findOwnerNodeId(recentOnB), 'server-b');
   } finally {
     await nodeB.close();
   }
