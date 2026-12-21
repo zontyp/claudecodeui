@@ -121,6 +121,8 @@ test('recent sessions map project metadata and preserve database pagination', { 
         provider: 'codex',
         projectId: project?.project_id ?? null,
         projectDisplayName: 'Recent Project',
+        // The full folder, for the sidebar's "where was this started" line.
+        projectPath: '/tmp/recent-project',
         sessionTitle: 'Newer conversation',
         lastActivity: '2026-08-01T11:00:00.000Z',
       }],

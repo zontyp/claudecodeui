@@ -76,7 +76,8 @@ type PinnedSessionListItem = RecentSessionListItem & {
 };
 
 type RecentSessionsPage = {
-  conversations: RecentSessionListItem[];
+  /** Each row also carries the full folder the session was started in (PekChat sidebar). */
+  conversations: Array<RecentSessionListItem & { projectPath: string | null }>;
   total: number;
   hasMore: boolean;
 };
@@ -371,6 +372,8 @@ export const sessionsService = {
         provider: session.provider as LLMProvider,
         projectId: project?.project_id ?? null,
         projectDisplayName: resolveProjectDisplayName(projectPath, project?.custom_project_name),
+        // The full folder the session was started in, so the sidebar can say where it lives.
+        projectPath,
         sessionTitle: session.custom_name?.trim() || session.session_id,
         lastActivity: session.updated_at ?? session.created_at ?? null,
       };

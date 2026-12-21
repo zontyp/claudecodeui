@@ -1,4 +1,4 @@
-import { Loader2, MessageSquare } from 'lucide-react';
+import { Loader2, MessageSquare, Server } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
 import type { TFunction } from 'i18next';
@@ -8,6 +8,7 @@ import { cn } from '@/shared/utils';
 import type { ProjectSession, RecentConversationListItem, SessionRowActions } from '@/shared/types';
 import { formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
+import SessionWhereLines from '@/modules/sidebar/SessionWhereLines';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 
 type SidebarRecentConversationsProps = {
@@ -246,15 +247,15 @@ export default function SidebarRecentConversations({
                     {conversation.sessionTitle}
                   </span>
                   <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
-                    <span className="truncate">{conversation.projectDisplayName}</span>
-                    {/* Which machine the conversation lives on, once the hub lists more than one. */}
-                    {conversation.nodeName && (
-                      <span
-                        className="flex-shrink-0 rounded-full border border-border/60 bg-muted/40 px-1.5 text-[10px] leading-4 text-muted-foreground"
-                        title={conversation.nodeName}
-                      >
-                        {conversation.nodeName}
+                    {/* PekChat: the machine the conversation lives on (once the hub lists more
+                        than one); a single machine keeps upstream's project name here. */}
+                    {conversation.nodeName ? (
+                      <span className="flex min-w-0 items-center gap-1" title={conversation.nodeName}>
+                        <Server className="h-3 w-3 flex-shrink-0" aria-hidden />
+                        <span className="truncate">{conversation.nodeName}</span>
                       </span>
+                    ) : (
+                      <span className="truncate">{conversation.projectDisplayName}</span>
                     )}
                     {isProcessing ? (
                       <>
@@ -285,6 +286,8 @@ export default function SidebarRecentConversations({
                       </>
                     )}
                   </span>
+                  {/* PekChat: the full folder the session was started in */}
+                  <SessionWhereLines path={conversation.projectPath} />
                 </span>
               </a>
 

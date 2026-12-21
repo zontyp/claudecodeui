@@ -1797,6 +1797,8 @@ export type RecentConversationListItem = Pick<
 > & {
   /** The machine the conversation lives on, set by a hub that lists more than one server. */
   nodeName?: string;
+  /** The full folder the session was started in (older servers don't send it). */
+  projectPath?: string | null;
 };
 
 /** Pin summaries include canonical ancestry so Projects can attach forks outside the loaded page. */
