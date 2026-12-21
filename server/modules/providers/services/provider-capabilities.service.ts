@@ -154,6 +154,25 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsSteering: false,
     supportsContextClearing: false,
   },
+  pi: {
+    provider: 'pi',
+    // pi has no permission system, fork, or MCP support, so only the default
+    // mode is offered; image attachments and abort (SIGTERM) are supported.
+    permissionModes: ['default'],
+    defaultPermissionMode: 'default',
+    supportsImages: true,
+    supportsFiles: false,
+    supportsAbort: true,
+    supportsPermissionRequests: false,
+    supportsTokenUsage: false,
+    supportsEffort: false,
+    effortLevels: [],
+    supportsMessageEditing: false,
+    supportsSessionForking: false,
+    supportsSideQuestions: false,
+    supportsSteering: false,
+    supportsContextClearing: false,
+  },
 };
 
 /**

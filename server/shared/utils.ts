@@ -1198,6 +1198,30 @@ export function stripTrailingCommas(content: string): string {
 }
 
 // ---------------------------
+//----------------- PI SESSION STORAGE UTILITIES ------------
+/**
+ * Resolves the Pi session directory.
+ *
+ * Pi writes one JSONL transcript per session under `~/.pi/agent/sessions`
+ * (grouped per project directory). Watchers and synchronizers should treat this
+ * path as read-only input and never store it as the deletable transcript path
+ * of an individual app session row.
+ */
+export function getPiSessionDir(): string {
+  return path.join(os.homedir(), '.pi', 'agent', 'sessions');
+}
+
+/**
+ * Returns the pi CLI to run: `PI_CLI_PATH` when set (an absolute path, for a
+ * machine where pi is installed off PATH — e.g. bundled with another app),
+ * otherwise plain `pi` from PATH. Used by the pi provider's install/credential
+ * probes and by its RPC client, so both always talk to the same binary.
+ */
+export function getPiCliCommand(): string {
+  return process.env.PI_CLI_PATH?.trim() || 'pi';
+}
+
+// ---------------------------
 //----------------- SAFE DIRECTORY NAME UTILITIES ------------
 /**
  * Validates that a user or provider supplied identifier can safely be treated
